@@ -2,6 +2,10 @@
 
 ![Logo](assets/icon.png width=64)
 
+![UI Screenshot](https://www.codebuff.com/api/v1/generate-image/41f9ca08-d7a5-465a-b9d2-ab194ea766c0.jpg width=600)
+
+_Screen capture of the FX JPEG application interface, showing the dark-themed desktop UI with file drop zone, settings panel, and optimization controls._
+
 ## English
 
 A desktop application for JPEG optimization and resizing. Processing is local, no account and no upload required.
