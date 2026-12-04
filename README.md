@@ -2,9 +2,11 @@
 
 ![Logo](assets/icon.png)
 
+##LOGO
+
 ![Screenshot](assets/interface.png)
 
-_Screenshotul interfeței FX JPEG, afișând zona de drop a fișierelor, panoul de setări și butonul de optimizare principal._
+##User interface (UI)
 
 ## English
 
