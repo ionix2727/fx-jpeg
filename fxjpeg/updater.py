@@ -27,6 +27,11 @@ SUMS_NAME = 'SHA256SUMS'
 SUFFIXES = {'macos': ('.dmg', '.zip'),
             'windows': ('.exe', '.zip'),
             'linux': ('.deb', '.appimage', '.tar.gz')}
+# A release can ship the same file type for several systems (a macOS .zip next
+# to the Windows .zip), so the name decides which one belongs to this platform.
+PLATFORM_TOKENS = {'macos': ('macos', 'darwin', 'osx'),
+                   'windows': ('windows', 'win64', 'win32'),
+                   'linux': ('linux',)}
 
 
 class UpdateError(Exception):
@@ -75,10 +80,17 @@ def platform_key(system=None):
 
 def asset_choice(assets, key=None):
     '''The best installer asset for a platform; None when the release has none.'''
-    for suffix in SUFFIXES[key or platform_key()]:
-        for asset in assets:
-            if (asset.get('name') or '').lower().endswith(suffix):
+    key = key or platform_key()
+    tokens = PLATFORM_TOKENS[key]
+    for suffix in SUFFIXES[key]:
+        candidates = [asset for asset in assets
+                      if (asset.get('name') or '').lower().endswith(suffix)]
+        for asset in candidates:
+            name = (asset.get('name') or '').lower()
+            if any(token in name for token in tokens):
                 return asset
+        if candidates:  # nothing named for a platform: trust the file type
+            return candidates[0]
     return None
 
 

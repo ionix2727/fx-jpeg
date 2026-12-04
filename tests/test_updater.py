@@ -255,3 +255,26 @@ def test_download_without_a_sums_asset_still_works(tmp_path):
     path = updater.download(release, tmp_path,
                             opener=lambda request, timeout=None: Response(body, {}))
     assert path.read_bytes() == body
+
+
+def test_asset_choice_ignores_another_systems_archive():
+    assets = [{'name': 'FX-JPEG-macOS.zip'}, {'name': 'FX-JPEG-Windows-x64.zip'}]
+    assert updater.asset_choice(assets, 'windows')['name'] == 'FX-JPEG-Windows-x64.zip'
+    assert updater.asset_choice(assets, 'macos')['name'] == 'FX-JPEG-macOS.zip'
+
+
+def test_asset_choice_prefers_the_native_installer():
+    assets = [{'name': 'FX-JPEG-macOS.zip'},
+              {'name': 'FX-JPEG-1.2.0-macOS-arm64.dmg'},
+              {'name': 'FX-JPEG-1.2.0-Linux-x64.deb'},
+              {'name': 'FX-JPEG-1.2.0-Linux-x64.tar.gz'}]
+    assert updater.asset_choice(assets, 'macos')['name'].endswith('.dmg')
+    assert updater.asset_choice(assets, 'linux')['name'].endswith('.deb')
+
+
+def test_asset_choice_falls_back_to_the_file_type():
+    # Old releases used generic names; the suffix is all there is to go on.
+    assets = [{'name': 'installer.zip'}]
+    assert updater.asset_choice(assets, 'windows')['name'] == 'installer.zip'
+    assert updater.asset_choice(assets, 'macos')['name'] == 'installer.zip'
+    assert updater.asset_choice([{'name': 'notes.txt'}], 'linux') is None
