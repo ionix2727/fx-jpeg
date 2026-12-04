@@ -8,7 +8,7 @@ This project is a desktop application for JPEG optimization and resizing.
 - **scripts/** - Build and packaging scripts
 - **tests/** - Unit tests (pytest, 51 tests passing)
 - **assets/** - Icons, licenses, and third-party components
-- **packaging/** - Installer scripts for macOS (DMG), Windows (Inno Setup), Linux (.deb, .tar.gz)
+- **packaging/** - Installer scripts for macOS (DMG), Windows, Linux (.deb, .tar.gz)
 - **.github/workflows/** - CI/CD: tests, lint, build matrix for macOS/Windows/Linux, releases
 
 ## Development

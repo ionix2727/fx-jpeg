@@ -1,6 +1,6 @@
 # FX JPEG — Windows Installer (1.1.0)
 
-## One-Step Installer (No Inno Setup Required)
+## One-Step Installer
 
 Run `setup.bat` as Administrator — it handles everything in one step:
 

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin descriptor="grf_export">
+    <name>FX JPEG Export</name>
+    <description>Export photos with JPEG optimization similar to the FX JPEG desktop application. Supports lossless preservation, visual quality optimization with PSNR fidelity, and small file maximum compression. Includes resizing with max edge and metadata preservation.</description>
+    <version>1.0.0</version>
+    <author>FxStudio.ro</author>
+    <email>contact@fxstudio.ro</email>
+    <website>https://www.fxstudio.ro</website>
+    
+    <lightroom>
+        <minimumVersion>12.0</minimumVersion>
+        
+        <export>
+            <process >
+                <command>grf_export.js</command>
+            </process>
+            
+            <menu>
+                <item>
+                    <title>FX JPEG Export...</title>
+                    <keyboardShortcut>Ctrl+Shift+E</keyboardShortcut>
+                    <enabled>true</enabled>
+                </item>
+            </menu>
+        </export>
+    </lightroom>
+    
+    <metadata>
+        <category>Export</category>
+        <language>en-US</language>
+    </metadata>
+</plugin>

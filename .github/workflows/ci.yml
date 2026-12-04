@@ -112,7 +112,7 @@ jobs:
           body: |
             ### What's new
             - New updater system with GitHub release checks
-            - Installers for macOS (DMG), Windows (Inno Setup), Linux (.deb, .tar.gz)
+            - Installers for macOS (DMG), Windows, Linux (.deb, .tar.gz)
             - Multi-language support (6 languages)
             - Build matrices for all three platforms
 
