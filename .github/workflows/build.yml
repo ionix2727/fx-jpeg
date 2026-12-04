@@ -55,12 +55,17 @@ jobs:
           cp vendor/libjpeg-turbo/README.ijg assets/libjpeg-README.ijg
           cp vendor/mozjpeg/LICENSE.md assets/MozJPEG-LICENSE.md
           cp vendor/mozjpeg/README.ijg assets/MozJPEG-README.ijg
-      # PySide6 needs these to load Qt offscreen on a bare Linux runner.
+      # PySide6 needs these to load Qt offscreen on a bare Linux runner. The xcb
+      # list mirrors the Depends of the .deb, so the build meets the same
+      # libraries a user gets from apt.
       - name: Install Linux runtime libraries
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libegl1 libgl1 libxcb-cursor0 libxkbcommon-x11-0 libdbus-1-3 libfontconfig1
+          sudo apt-get install -y libegl1 libgl1 libdbus-1-3 libfontconfig1 \
+            libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+            libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 \
+            libxcb-sync1 libxcb-xfixes0 libxcb-xinerama0 libxcb-xkb1
       - run: python -m pytest -q
         env:
           QT_QPA_PLATFORM: offscreen
