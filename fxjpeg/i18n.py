@@ -746,6 +746,14 @@ STRINGS = {
         'es': 'Guardado en {folder}. Se abrió el instalador.',
         'it': 'Salvato in {folder}. L’installer è stato aperto.',
     },
+    'update_extracted': {
+        'ro': 'Despachetat în {folder}. Rulează instalatorul din acel folder.',
+        'en': 'Extracted to {folder}. Run the installer inside that folder.',
+        'de': 'Entpackt nach {folder}. Starte den Installer in diesem Ordner.',
+        'fr': 'Extrait dans {folder}. Lancez l’installateur de ce dossier.',
+        'es': 'Extraído en {folder}. Ejecuta el instalador de esa carpeta.',
+        'it': 'Estratto in {folder}. Avvia l’installer in quella cartella.',
+    },
     'update_failed': {
         'ro': 'Descărcarea a eșuat: {error}', 'en': 'The download failed: {error}',
         'de': 'Der Download ist fehlgeschlagen: {error}',
@@ -776,6 +784,30 @@ STRINGS = {
         'fr': 'La version {version} n’a pas d’installateur pour ce système.',
         'es': 'La versión {version} no tiene instalador para este sistema.',
         'it': 'La versione {version} non ha un installer per questo sistema.',
+    },
+    'update_installed': {
+        'ro': 'Versiunea {version} a fost instalată. Închide și redeschide FX JPEG.',
+        'en': 'Version {version} was installed. Close and reopen FX JPEG.',
+        'de': 'Version {version} wurde installiert. FX JPEG schließen und neu öffnen.',
+        'fr': 'La version {version} a été installée. Fermez puis rouvrez FX JPEG.',
+        'es': 'La versión {version} se instaló. Cierra y vuelve a abrir FX JPEG.',
+        'it': 'La versione {version} è stata installata. Chiudi e riapri FX JPEG.',
+    },
+    'update_launching': {
+        'ro': 'Instalatorul pornește. FX JPEG se închide pentru a putea înlocui fișierele.',
+        'en': 'The installer is starting. FX JPEG will close so it can replace the files.',
+        'de': 'Der Installer startet. FX JPEG wird geschlossen, damit die Dateien ersetzt werden können.',
+        'fr': 'L’installateur démarre. FX JPEG va se fermer pour remplacer les fichiers.',
+        'es': 'El instalador se está iniciando. FX JPEG se cerrará para reemplazar los archivos.',
+        'it': 'L’installer sta partendo. FX JPEG si chiuderà per sostituire i file.',
+    },
+    'update_close_manual': {
+        'ro': 'Închide FX JPEG pentru ca instalatorul să poată continua.',
+        'en': 'Close FX JPEG so the installer can continue.',
+        'de': 'FX JPEG schließen, damit der Installer fortfahren kann.',
+        'fr': 'Fermez FX JPEG pour que l’installateur puisse continuer.',
+        'es': 'Cierra FX JPEG para que el instalador pueda continuar.',
+        'it': 'Chiudi FX JPEG per consentire all’installer di continuare.',
     },
 }
 

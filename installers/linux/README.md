@@ -1,8 +1,8 @@
-# FX JPEG — Linux installer (1.1.0)
+# FX JPEG — Linux installer
 
 Download the files for this version from
 [GitHub Releases](https://github.com/ionix2727/fx-jpeg/releases): the release carries
-`FX-JPEG-1.1.0-Linux-x64.deb` and `FX-JPEG-1.1.0-Linux-x64.tar.gz`, both built by the
+`FX-JPEG-<version>-Linux-x64.deb` and `FX-JPEG-<version>-Linux-x64.tar.gz`, both built by the
 `Desktop builds` workflow on Ubuntu 22.04. They need glibc 2.35 or newer
 (Ubuntu 22.04+, Debian 12+, Linux Mint 21+).
 
@@ -10,7 +10,7 @@ Download the files for this version from
 
 1. **Extract** the archive in the folder where you want the application:
    ```bash
-   tar -xzf FX-JPEG-1.1.0-Linux-x64.tar.gz
+   tar -xzf FX-JPEG-<version>-Linux-x64.tar.gz
    ```
    This creates a `FX JPEG/` directory.
 
@@ -43,7 +43,7 @@ Download the files for this version from
 
 1. **Install** it with `apt`, which also pulls in the Qt libraries it needs:
    ```bash
-   sudo apt install ./FX-JPEG-1.1.0-Linux-x64.deb
+   sudo apt install ./FX-JPEG-<version>-Linux-x64.deb
    ```
 
 2. **Launch FX JPEG** from the application menu, or run `fx-jpeg` in a terminal.
@@ -64,7 +64,7 @@ From the repository root:
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
 python scripts/build.py --jpegtran bin/jpegtran --mozjpeg bin/mozjpegtran
-packaging/linux/package.sh 1.1.0 "dist/FX JPEG"
+packaging/linux/package.sh <version> "dist/FX JPEG"
 ```
 
 `package.sh` needs `dpkg-deb` (package `dpkg`) and writes both files into `dist/`.

@@ -22,10 +22,12 @@ Download the installer for your system from the
 | Linux x64, Debian/Ubuntu | `FX-JPEG-<version>-Linux-x64.deb` | `sudo apt install ./FX-JPEG-<version>-Linux-x64.deb` |
 | Linux x64, no root | `FX-JPEG-<version>-Linux-x64.tar.gz` | Extract it and run `FX JPEG/FX JPEG`. |
 
-The application can update itself: **Help → Check for updates** downloads the installer for
-your system and checks it against the `SHA256SUMS` file attached to the release, so a
-truncated or tampered download is deleted instead of opened. You can run the same check by
-hand with `sha256sum -c SHA256SUMS` (Linux) or `shasum -a 256 -c SHA256SUMS` (macOS).
+The application can update itself: **Help → Check for updates** downloads the package for
+your system, checks it against the `SHA256SUMS` file attached to the release (a truncated or
+tampered download is deleted instead of opened) and installs it — it replaces
+`/Applications/FX JPEG.app` on macOS, runs the bundled installer on Windows, and opens the
+package on Linux. You can run the same check by hand with `sha256sum -c SHA256SUMS` (Linux)
+or `shasum -a 256 -c SHA256SUMS` (macOS).
 The packages are not notarised by Apple or signed with a Windows certificate, so the first
 launch needs the right-click → Open step on macOS and a SmartScreen confirmation on Windows.
 
@@ -83,6 +85,13 @@ The `.github/workflows/build.yml` workflow, triggered manually or by a `v*` tag,
 
 Tests cover pixel and metadata identity in lossless mode, orientation/resize, keeping originals, name collisions, corrupt files, save errors, scanning and UI state. Test data is generated in temporary directories; user photos are not processed at test time.
 
+### License
+
+MIT — see [LICENSE](LICENSE). The bundled third-party components keep their own
+licenses (PySide6/Qt under LGPLv3, dynamically linked, Pillow under HPND,
+libjpeg-turbo and MozJPEG under the IJG/BSD-3-Clause/zlib terms); see
+[NOTICE.md](NOTICE.md).
+
 ## Română
 
 Aplicație desktop pentru optimizarea și redimensionarea fotografiilor JPEG. Procesarea este locală, fără cont și fără upload.
@@ -99,10 +108,12 @@ Descarcă instalatorul potrivit sistemului tău din
 | Linux x64, Debian/Ubuntu | `FX-JPEG-<versiune>-Linux-x64.deb` | `sudo apt install ./FX-JPEG-<versiune>-Linux-x64.deb` |
 | Linux x64, fără root | `FX-JPEG-<versiune>-Linux-x64.tar.gz` | Extrage arhiva și rulează `FX JPEG/FX JPEG`. |
 
-Aplicația se poate actualiza singură: **Help → Check for updates** descarcă instalatorul
-pentru sistemul tău și îl verifică față de fișierul `SHA256SUMS` atașat versiunii, așa că o
-descărcare trunchiată sau modificată este ștearsă în loc să fie deschisă. Poți face aceeași
-verificare manual cu `sha256sum -c SHA256SUMS` (Linux) sau `shasum -a 256 -c SHA256SUMS` (macOS).
+Aplicația se poate actualiza singură: **Help → Check for updates** descarcă pachetul pentru
+sistemul tău, îl verifică față de fișierul `SHA256SUMS` atașat versiunii (o descărcare
+trunchiată sau modificată este ștearsă în loc să fie deschisă) și îl instalează — înlocuiește
+`/Applications/FX JPEG.app` pe macOS, rulează instalatorul inclus pe Windows și deschide
+pachetul pe Linux. Poți face aceeași verificare manual cu `sha256sum -c SHA256SUMS` (Linux)
+sau `shasum -a 256 -c SHA256SUMS` (macOS).
 Pachetele nu sunt notarizate de Apple și nu au certificat Windows, așa că prima lansare cere
 clic dreapta → Open pe macOS și confirmarea SmartScreen pe Windows.
 
@@ -159,3 +170,9 @@ Workflow-ul `.github/workflows/build.yml`, pornit manual sau printr-un tag `v*`,
 ### Verificări
 
 Testele acoperă identitatea pixelilor și metadatelor în modul lossless, orientarea/resize, păstrarea originalelor, coliziuni de nume, fișiere corupte, eșec la salvare, scanare și starea interfeței. Datele de probă sunt generate în directoare temporare; fotografiile utilizatorului nu sunt procesate la testare.
+
+### Licență
+
+MIT — vezi [LICENSE](LICENSE). Componentele terțe incluse păstrează propriile
+licențe (PySide6/Qt sub LGPLv3, legat dinamic, Pillow sub HPND, libjpeg-turbo și
+MozJPEG conform termenilor IJG/BSD-3-Clause/zlib); vezi [NOTICE.md](NOTICE.md).

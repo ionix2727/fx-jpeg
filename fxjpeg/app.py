@@ -640,8 +640,28 @@ class UpdateDialog(QDialog):
         self.status.setText(t('update_downloading', percent=percent))
 
     def downloaded(self, path):
-        self.status.setText(t('update_ready', folder=str(Path(path).parent)))
-        QDesktopServices.openUrl(QUrl.fromLocalFile(path))
+        try:
+            result = updater.install_update(path)
+        except Exception as error:  # a broken archive must never kill the app
+            self.download_failed(str(error))
+            return
+        if result.kind == 'installed':
+            self.status.setText(t('update_installed', version=self.release.version))
+        elif result.kind == 'launched':
+            self.status.setText(t('update_launching'))
+            window = self.parent()
+            if window is not None and getattr(window, 'busy', False):
+                # A running batch keeps the files open; the installer waits.
+                self.status.setText(t('update_close_manual'))
+            else:
+                # The installer replaces the executable, so this process has to go.
+                QTimer.singleShot(2500, QApplication.instance().quit)
+        elif result.kind == 'extracted':
+            self.status.setText(t('update_extracted', folder=str(result.target)))
+            QDesktopServices.openUrl(QUrl.fromLocalFile(result.target))
+        else:
+            self.status.setText(t('update_ready', folder=str(result.target.parent)))
+            QDesktopServices.openUrl(QUrl.fromLocalFile(result.target))
         self.download_button.setEnabled(True)
         self.cancel_button.setEnabled(False)
 

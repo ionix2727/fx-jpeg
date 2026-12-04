@@ -8,6 +8,8 @@ import hashlib
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -49,6 +51,14 @@ PLATFORM_TOKENS = {'macos': ('macos', 'darwin', 'osx'),
 
 class UpdateError(Exception):
     '''The release could not be read, or has nothing to install on this system.'''
+
+
+@dataclass(frozen=True)
+class InstallResult:
+    '''What install_update did, so the dialog can show the right message.'''
+
+    kind: str
+    target: Path
 
 
 @dataclass(frozen=True)
@@ -240,28 +250,100 @@ def download(release, folder, opener=urllib.request.urlopen, progress=None, canc
 
 
 def install_update(path):
-    '''Extract a portable archive (.zip/.tar.gz) or return the native installer path.
+    '''Install, launch or unpack a downloaded update.
 
-    Returns (extracted_folder, message). For native installers (.dmg, .exe, .deb,
-    .appimage) the file is left in place and the user runs it directly.
+    Returns an InstallResult whose kind tells the caller what happened:
+    'installed' (the app was replaced), 'launched' (an installer is running and
+    the app has to close), 'extracted' (a portable folder is ready) or 'opened'
+    (the file was left for the system to handle). When an install cannot be
+    completed the caller gets a usable fallback instead of an exception.
     '''
     path = Path(path)
     suffix = path.suffix.lower()
     name = path.name.lower()
+
+    if suffix == '.dmg' and sys.platform == 'darwin':
+        try:
+            return _install_macos(path)
+        except (OSError, subprocess.SubprocessError, UpdateError):
+            return InstallResult('opened', path)
 
     if name.endswith('.tar.gz') or suffix == '.tgz':
         destination = path.parent / path.stem.replace('.tar', '')
         destination.mkdir(parents=True, exist_ok=True)
         with tarfile.open(path, 'r:gz') as archive:
             archive.extractall(destination, filter='data')
-        return destination, 'Extracted to ' + str(destination)
+        return InstallResult('extracted', destination)
 
     if suffix == '.zip':
         destination = path.parent / path.stem
         destination.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(path) as archive:
             archive.extractall(destination)
-        return destination, 'Extracted to ' + str(destination)
+        if sys.platform == 'win32':
+            try:
+                return _install_windows(destination)
+            except (OSError, subprocess.SubprocessError, UpdateError):
+                pass  # the folder still holds setup.bat, so hand it to the user
+        return InstallResult('extracted', destination)
 
-    # Native installers: nothing to extract.
-    return path, 'Run the installer directly: ' + str(path)
+    # Native installers (.exe, .deb, .appimage): let the system run them.
+    return InstallResult('opened', path)
+
+
+def _ps_quote(value):
+    '''A PowerShell single-quoted literal; the only escape inside is ''.'''
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def _install_macos(dmg, applications=None):
+    '''Replace /Applications/FX JPEG.app with the copy inside the disk image.'''
+    applications = Path(applications) if applications is not None else Path('/Applications')
+    mount = Path(tempfile.mkdtemp(prefix='fxjpeg-dmg-'))
+    attached = False
+    try:
+        subprocess.run(['hdiutil', 'attach', str(dmg), '-nobrowse', '-readonly',
+                        '-mountpoint', str(mount)],
+                       check=True, capture_output=True, timeout=120)
+        attached = True
+        source = mount / 'FX JPEG.app'
+        if not source.is_dir():
+            raise UpdateError('the disk image has no FX JPEG.app')
+        destination = applications / 'FX JPEG.app'
+        staging = applications / '.FX JPEG.app.new'
+        previous = applications / '.FX JPEG.app.old'
+        shutil.rmtree(staging, ignore_errors=True)
+        shutil.rmtree(previous, ignore_errors=True)
+        shutil.copytree(source, staging, symlinks=True)
+        # Swapping whole bundles keeps a working app on disk if the copy fails.
+        if destination.exists():
+            destination.rename(previous)
+        try:
+            staging.rename(destination)
+        except OSError:
+            if previous.exists():
+                previous.rename(destination)
+            raise
+        shutil.rmtree(previous, ignore_errors=True)
+        # A disk image that came through a browser carries the quarantine flag;
+        # the copy would be refused on launch even though the hash was verified.
+        subprocess.run(['xattr', '-dr', 'com.apple.quarantine', str(destination)],
+                       check=False, capture_output=True, timeout=60)
+        return InstallResult('installed', destination)
+    finally:
+        if attached:
+            subprocess.run(['hdiutil', 'detach', str(mount), '-force'],
+                           check=False, capture_output=True, timeout=120)
+        shutil.rmtree(mount, ignore_errors=True)
+
+
+def _install_windows(folder):
+    '''Run the bundled setup.bat elevated; it waits for this app to close.'''
+    setup = next((item for item in sorted(folder.rglob('setup.bat')) if item.is_file()), None)
+    if setup is None:
+        raise UpdateError('the archive has no setup.bat')
+    command = ('Start-Process -FilePath ' + _ps_quote(setup)
+               + ' -ArgumentList ' + _ps_quote('/silent') + ' -Verb RunAs')
+    subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', command],
+                   check=True, capture_output=True, timeout=120)
+    return InstallResult('launched', setup)

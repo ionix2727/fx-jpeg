@@ -1,4 +1,4 @@
-# FX JPEG — macOS installer (1.1.0)
+# FX JPEG — macOS installer
 
 Download the disk image from [GitHub Releases](https://github.com/ionix2727/fx-jpeg/releases)
 (`FX-JPEG-<version>-macOS-arm64.dmg`). It is built by the `Desktop builds` workflow.
@@ -23,6 +23,13 @@ Download the disk image from [GitHub Releases](https://github.com/ionix2727/fx-j
      ```
 
 5. **Launch** — Open FX JPEG from Launchpad or Applications.
+
+## Updating from inside the app
+
+**Help → Check for updates** downloads the disk image, verifies it against the
+release's `SHA256SUMS`, mounts it and replaces `/Applications/FX JPEG.app` with
+the copy inside. If `/Applications` is not writable for the current user, the
+disk image is opened instead and you can drag the app across yourself.
 
 ## Notes
 

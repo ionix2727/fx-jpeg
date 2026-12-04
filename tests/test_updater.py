@@ -2,7 +2,11 @@ import hashlib
 import io
 import json
 import os
+import shutil
+import subprocess
 import sys
+import tarfile
+import zipfile
 from pathlib import Path
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 import pytest
@@ -288,3 +292,99 @@ def test_macos_uses_the_bundled_ca_store():
     # default verify paths on macOS; without this every HTTPS request fails.
     ca_file = os.environ.get('SSL_CERT_FILE', '')
     assert ca_file and Path(ca_file).is_file()
+
+
+def test_install_update_opens_a_native_installer(tmp_path):
+    package = tmp_path / 'FX-JPEG-1.2.0-Linux-x64.deb'
+    package.write_bytes(b'deb')
+    result = updater.install_update(package)
+    assert result.kind == 'opened'
+    assert result.target == package
+
+
+def test_install_update_unpacks_a_tarball(tmp_path):
+    archive = tmp_path / 'FX-JPEG-1.2.0-Linux-x64.tar.gz'
+    with tarfile.open(archive, 'w:gz') as bundle:
+        payload = tmp_path / 'FX JPEG' / 'FX JPEG'
+        payload.parent.mkdir()
+        payload.write_text('binary')
+        bundle.add(payload.parent, arcname='FX JPEG')
+    result = updater.install_update(archive)
+    assert result.kind == 'extracted'
+    assert (result.target / 'FX JPEG' / 'FX JPEG').is_file()
+
+
+def test_macos_install_replaces_the_installed_app(tmp_path, monkeypatch):
+    image = tmp_path / 'FX-JPEG-1.2.0-macOS-arm64.dmg'
+    image.write_bytes(b'dmg')
+    source = tmp_path / 'image' / 'FX JPEG.app' / 'Contents'
+    source.mkdir(parents=True)
+    (source / 'version.txt').write_text('1.2.0')
+
+    applications = tmp_path / 'Applications'
+    installed = applications / 'FX JPEG.app' / 'Contents'
+    installed.mkdir(parents=True)
+    (installed / 'version.txt').write_text('1.1.0')
+
+    def fake_run(command, **kwargs):
+        if command[:2] == ['hdiutil', 'attach']:
+            mount = Path(command[command.index('-mountpoint') + 1])
+            shutil.copytree(source.parent, mount / 'FX JPEG.app')
+        return subprocess.CompletedProcess(command, 0, b'', b'')
+
+    monkeypatch.setattr(updater.subprocess, 'run', fake_run)
+    result = updater._install_macos(image, applications)
+    assert result.kind == 'installed'
+    assert result.target == applications / 'FX JPEG.app'
+    assert (installed / 'version.txt').read_text() == '1.2.0'
+    assert not (applications / '.FX JPEG.app.old').exists()
+    assert not (applications / '.FX JPEG.app.new').exists()
+
+
+def test_macos_install_falls_back_to_opening_the_image(tmp_path, monkeypatch):
+    image = tmp_path / 'FX-JPEG-1.2.0-macOS-arm64.dmg'
+    image.write_bytes(b'dmg')
+
+    def broken(*args, **kwargs):
+        raise OSError('hdiutil is unavailable')
+
+    monkeypatch.setattr(updater, '_install_macos', broken)
+    monkeypatch.setattr(updater.sys, 'platform', 'darwin')
+    result = updater.install_update(image)
+    assert result.kind == 'opened'
+    assert result.target == image
+
+
+def test_windows_install_runs_the_bundled_setup(tmp_path, monkeypatch):
+    archive = tmp_path / 'FX-JPEG-Windows-x64.zip'
+    with zipfile.ZipFile(archive, 'w') as bundle:
+        bundle.writestr('FX JPEG/setup.bat', '@echo off\n')
+
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return subprocess.CompletedProcess(command, 0, b'', b'')
+
+    monkeypatch.setattr(updater.sys, 'platform', 'win32')
+    monkeypatch.setattr(updater.subprocess, 'run', fake_run)
+    result = updater.install_update(archive)
+    assert result.kind == 'launched'
+    assert result.target.name == 'setup.bat'
+    assert '/silent' in ' '.join(calls[0])
+    assert 'RunAs' in ' '.join(calls[0])
+
+
+def test_windows_install_falls_back_when_uac_is_refused(tmp_path, monkeypatch):
+    archive = tmp_path / 'FX-JPEG-Windows-x64.zip'
+    with zipfile.ZipFile(archive, 'w') as bundle:
+        bundle.writestr('FX JPEG/setup.bat', '@echo off\n')
+
+    def refused(command, **kwargs):
+        raise subprocess.CalledProcessError(1, command)
+
+    monkeypatch.setattr(updater.sys, 'platform', 'win32')
+    monkeypatch.setattr(updater.subprocess, 'run', refused)
+    result = updater.install_update(archive)
+    assert result.kind == 'extracted'
+    assert (result.target / 'FX JPEG' / 'setup.bat').is_file()

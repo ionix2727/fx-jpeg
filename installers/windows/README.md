@@ -1,4 +1,4 @@
-# FX JPEG — Windows installer (1.1.0)
+# FX JPEG — Windows installer
 
 ## One-step installer
 
@@ -20,6 +20,14 @@ No Python installation is required: the archive contains the frozen application.
 3. **Wait** for the copy and registration to finish
 4. **Launch** — Start Menu → FX JPEG, or the Desktop shortcut
 
+### Updating from inside the app
+
+**Help → Check for updates** downloads the archive, verifies it against the
+release's `SHA256SUMS`, extracts it and starts `setup.bat` with `/silent`. That
+mode skips the questions, waits for FX JPEG to close (the executable is locked
+while it runs) and then replaces the installation. Windows asks for
+administrator permission once, through the usual UAC prompt.
+
 ### Uninstalling
 
 Settings → Apps → **FX JPEG** → Uninstall. The uninstaller removes the application
@@ -28,4 +36,6 @@ folder, both shortcuts and the Add/Remove Programs entry.
 ### Notes
 
 - Requires Windows 10 or newer, x64.
+- `setup.bat /silent` is the mode the in-app updater uses; running it by hand
+  without arguments keeps the prompts.
 - Everything runs locally: no account, no upload, no telemetry.

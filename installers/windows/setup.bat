@@ -10,6 +10,12 @@ set "APP_PUBLISHER=FxStudio.ro"
 set "DEFAULT_VERSION=1.1.0"
 set "REPO=ionix2727/fx-jpeg"
 
+:: /silent is passed by the in-app updater: no prompts, and the script waits for
+:: the running app to close before it replaces the executable.
+set "SILENT="
+if /i "%~1"=="/silent" set "SILENT=1"
+if /i "%~2"=="/silent" set "SILENT=1"
+
 echo ============================================
 echo  FX JPEG - One-Step Windows Installer
 echo ============================================
@@ -18,17 +24,28 @@ echo.
 :: Check for admin rights. The marker argument stops a relaunch loop if the
 :: check itself fails on a hardened system.
 if /i "%~1"=="elevated" goto installing
+if /i "%~2"=="elevated" goto installing
 fltmc >nul 2>&1
 if %errorlevel% equ 0 goto installing
 echo Requesting administrator privileges...
-powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -ArgumentList 'elevated' -Verb RunAs"
+if defined SILENT (
+    powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -ArgumentList '/silent','elevated' -Verb RunAs"
+) else (
+    powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -ArgumentList 'elevated' -Verb RunAs"
+)
 exit /b
 :installing
 
 :: Only announce a newer release: this script always installs the version bundled with it.
-echo Checking the latest release on GitHub...
 set "LATEST_VERSION="
-for /f "usebackq delims=" %%v in (`powershell -NoProfile -Command "try { (Invoke-RestMethod -Uri 'https://api.github.com/repos/%REPO%/releases/latest').tag_name.TrimStart('v') } catch { }" 2^>nul`) do set "LATEST_VERSION=%%v"
+if not defined SILENT (
+    echo Checking the latest release on GitHub...
+    for /f "usebackq delims=" %%v in (`powershell -NoProfile -Command "try { (Invoke-RestMethod -Uri 'https://api.github.com/repos/%REPO%/releases/latest').tag_name.TrimStart('v') } catch { }" 2^>nul`) do set "LATEST_VERSION=%%v"
+)
+
+:: The in-app updater starts this script and then quits; give the process a
+:: moment to disappear so xcopy can replace the locked executable.
+call :wait_for_app
 
 :: Replace a previous installation instead of copying over it: files that the
 :: new version no longer ships would otherwise stay behind and break the app.
@@ -134,4 +151,18 @@ if defined LATEST_VERSION if not "%LATEST_VERSION%"=="%DEFAULT_VERSION%" (
     echo.
 )
 echo Launch FX JPEG from the Start Menu or the Desktop shortcut.
-pause
+if not defined SILENT pause
+exit /b 0
+
+:wait_for_app
+:: A silent install comes from a running FX JPEG; wait up to a minute for it to
+:: exit so its executable is no longer locked.
+if not defined SILENT exit /b 0
+echo Waiting for FX JPEG to close...
+for /l %%i in (1,1,60) do (
+    tasklist /fi "IMAGENAME eq %APP_NAME%.exe" 2>nul | find /i "%APP_NAME%.exe" >nul
+    if errorlevel 1 exit /b 0
+    timeout /t 1 /nobreak >nul
+)
+echo WARNING: FX JPEG is still running; files it has open may not be replaced.
+exit /b 0
