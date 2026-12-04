@@ -1,5 +1,9 @@
 # FX JPEG
 
+![Logo](assets/icon.png width=64)
+
+## FX JPEG - Optimizare și Redimensionare JPEG
+
 Aplicație desktop pentru optimizarea și redimensionarea fotografiilor JPEG. Procesarea este locală, fără cont și fără upload.
 
 ## Instalare pe linie de comandă

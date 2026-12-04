@@ -1,5 +1,9 @@
 # FX JPEG
 
+![Logo](assets/icon.png width=64)
+
+## FX JPEG - JPEG Optimization & Resizing
+
 A desktop application for JPEG optimization and resizing. Processing is local, no account and no upload required.
 
 ## Oneline installation
