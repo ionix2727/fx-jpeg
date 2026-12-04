@@ -1,3 +1,4 @@
+import platform
 import sys
 from math import cos, pi, sin
 from pathlib import Path
@@ -596,6 +597,10 @@ class UpdateDialog(QDialog):
         self.download_button.setEnabled(release.has_asset)
         self.download_button.clicked.connect(self.start_download)
         actions.addWidget(self.download_button)
+        self.cancel_button = QPushButton(t('update_cancel'))
+        self.cancel_button.setEnabled(False)
+        self.cancel_button.clicked.connect(self.cancel_download)
+        actions.addWidget(self.cancel_button)
         if release.page:
             actions.addWidget(link_button(t('update_page'), release.page, 'coffee'))
         actions.addStretch()
@@ -614,6 +619,7 @@ class UpdateDialog(QDialog):
         if self.worker is not None and self.worker.isRunning():
             return
         self.download_button.setEnabled(False)
+        self.cancel_button.setEnabled(True)
         self.status.setText(t('update_downloading', percent=0))
         self.worker = UpdateDownload(self.release, updater.downloads_folder())
         self.worker.progress.connect(self.show_progress)
@@ -621,26 +627,28 @@ class UpdateDialog(QDialog):
         self.worker.failed.connect(self.download_failed)
         self.worker.start()
 
+    def cancel_download(self):
+        if self.worker is not None and self.worker.isRunning():
+            self.worker.requestInterruption()
+            self.status.setText(t('update_cancelling'))
+            self.cancel_button.setEnabled(False)
+
     def show_progress(self, percent, speed_kbps, eta_sec):
         self.progress.setValue(percent)
-        if speed_kbps >= 0:
-            self.speed_label.setText(t('update_speed', speed=speed_kbps))
-        else:
-            self.speed_label.setText('')
-        if eta_sec >= 0:
-            self.eta_label.setText(t('update_eta', eta=eta_sec))
-        else:
-            self.eta_label.setText('')
+        self.speed_label.setText(t('update_speed', speed=max(0, speed_kbps)))
+        self.eta_label.setText(t('update_eta', eta=max(0, eta_sec)))
         self.status.setText(t('update_downloading', percent=percent))
 
     def downloaded(self, path):
         self.status.setText(t('update_ready', folder=str(Path(path).parent)))
         QDesktopServices.openUrl(QUrl.fromLocalFile(path))
         self.download_button.setEnabled(True)
+        self.cancel_button.setEnabled(False)
 
     def download_failed(self, error):
         self.status.setText(t('update_failed', error=error))
         self.download_button.setEnabled(True)
+        self.cancel_button.setEnabled(False)
 
     def closeEvent(self, event):
         if self.worker is not None and self.worker.isRunning():
@@ -968,6 +976,9 @@ class Window(QMainWindow):
         self.updates_action = QAction(t('help_updates'), self)
         self.updates_action.triggered.connect(lambda: QDesktopServices.openUrl(QUrl(RELEASES_URL)))
         self.help_menu.addAction(self.updates_action)
+        self.report_bug_action = QAction(t('help_report_bug'), self)
+        self.report_bug_action.triggered.connect(self.report_bug)
+        self.help_menu.addAction(self.report_bug_action)
 
     def check_updates(self):
         '''Ask GitHub for the newest release; the answer opens a dialog.'''
@@ -991,6 +1002,33 @@ class Window(QMainWindow):
     def updates_failed(self, error):
         QMessageBox.warning(self, t('update_title'),
                             t('update_unreachable', error=error))
+
+    def report_bug(self):
+        '''Open a pre-filled GitHub issue for a problem report.'''
+        import urllib.parse
+        title = urllib.parse.quote(f'Bug report: FX JPEG {APP_VERSION}')
+        body_lines = [
+            '## Environment',
+            f'- Version: {APP_VERSION}',
+            f'- OS: {platform.system()} {platform.release()}',
+            f'- Architecture: {platform.machine()}',
+            f'- Python: {platform.python_version()}',
+            '',
+            '## Description',
+            '',
+            '## Steps to reproduce',
+            '1. ',
+            '2. ',
+            '3. ',
+            '',
+            '## Expected behavior',
+            '',
+            '## Actual behavior',
+            '',
+        ]
+        body = urllib.parse.quote('\n'.join(body_lines))
+        url = f'https://github.com/ionix2727/fx-jpeg/issues/new?title={title}&body={body}'
+        QDesktopServices.openUrl(QUrl(url))
 
     def build_theme_button(self):
         '''Appearance button: one icon, a menu with the three choices.'''
@@ -1062,6 +1100,7 @@ class Window(QMainWindow):
         self.help_about_action.setText(t('about_title'))
         self.check_updates_action.setText(t('help_check_updates'))
         self.updates_action.setText(t('help_updates'))
+        self.report_bug_action.setText(t('help_report_bug'))
         self.brand.setText(APP_NAME)
         self.tagline.setText(t('tagline'))
         self.language_button.setToolTip(t('lang_tooltip'))

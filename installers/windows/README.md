@@ -3,18 +3,22 @@
 ## Option 1: Inno Setup .exe Installer — Recommended
 
 > **Note:** The `.exe` installer is built using Inno Setup from the `.iss` script.
-> To build it yourself, run:
+> To build it yourself, run from the **project root**:
 > ```cmd
-> iscc.exe packaging\windows\fx-jpeg.iss
+> iscc.exe installers\windows\fx-jpeg.iss
 > ```
-> This will produce `FX-JPEG-1.1.0-Windows-x64-Setup.exe` in the same folder.
+> This will produce `FX-JPEG-1.1.0-Windows-x64-Setup.exe` in the `dist/` folder.
+>
+> **Prerequisites:**
+> 1. Build the Windows app first: `python scripts/build.py`
+> 2. Install Inno Setup from https://jrsoftware.org/isdl.php
 
 1. **Download** — Run `FX-JPEG-1.1.0-Windows-x64-Setup.exe`.
 
 2. **Setup Wizard**:
    - Click **Next** on the welcome screen.
    - Choose the installation folder or accept the default (`{app}` = `C:\Program Files\FX JPEG`).
-   - Choose whether to create a **Desktop shortcut** (checked by default).
+   - Choose whether to create a **Desktop shortcut** (unchecked by default).
    - Click **Install**.
 
 3. **Finish** — Click **Finish** to complete the installation.

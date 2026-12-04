@@ -172,7 +172,7 @@ def test_help_menu_opens_the_guide_and_names_the_version():
     window = Window()
     assert window.help_menu.title() == 'Ajutor'
     assert [action.text() for action in window.help_menu.actions()] == [
-        'Ghid de utilizare', 'Despre FX JPEG', 'Verifică actualizările', 'Pagina de versiuni']
+        'Ghid de utilizare', 'Despre FX JPEG', 'Verifică actualizările', 'Pagina de versiuni', 'Raportă un bug']
     dialog = app_module.HelpDialog(window)
     texts = [label.text() for label in dialog.findChildren(app_module.QLabel)]
     assert 'Ghid de utilizare' in texts

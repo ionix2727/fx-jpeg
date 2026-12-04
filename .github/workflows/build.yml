@@ -59,11 +59,22 @@ jobs:
             python scripts/build.py --jpegtran bin/jpegtran --mozjpeg bin/mozjpegtran
             ditto -c -k --sequesterRsrc --keepParent "dist/FX JPEG.app" "dist/FX-JPEG-macOS.zip"
           fi
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          choco install innosetup -y
+          iscc.exe installers\windows\fx-jpeg.iss
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Windows'
         with:
           name: FX-JPEG-Windows-x64
           path: dist/FX JPEG/
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: FX-JPEG-Windows-Installer
+          path: dist/FX-JPEG-*-Windows-x64-Setup.exe
       - uses: actions/upload-artifact@v4
         if: runner.os == 'macOS'
         with:

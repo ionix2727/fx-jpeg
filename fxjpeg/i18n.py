@@ -666,6 +666,11 @@ STRINGS = {
         'de': 'Nach Updates suchen', 'fr': 'Rechercher des mises à jour',
         'es': 'Buscar actualizaciones', 'it': 'Cerca aggiornamenti',
     },
+    'help_report_bug': {
+        'ro': 'Raportă un bug', 'en': 'Report a bug',
+        'de': 'Fehler melden', 'fr': 'Signaler un bug',
+        'es': 'Reportar un error', 'it': 'Segnala un bug',
+    },
     'update_title': {
         'ro': 'Actualizări', 'en': 'Updates', 'de': 'Updates',
         'fr': 'Mises à jour', 'es': 'Actualizaciones', 'it': 'Aggiornamenti',
@@ -712,6 +717,16 @@ STRINGS = {
         'ro': 'ETA: {eta} sec', 'en': 'ETA: {eta} sec',
         'de': 'ETA: {eta} sec', 'fr': 'EPT : {eta} s',
         'es': 'ETA: {eta} sec', 'it': 'ETA: {eta} sec',
+    },
+    'update_cancel': {
+        'ro': 'Anulează', 'en': 'Cancel',
+        'de': 'Abbrechen', 'fr': 'Annuler',
+        'es': 'Cancelar', 'it': 'Annulla',
+    },
+    'update_cancelling': {
+        'ro': 'Se anulează…', 'en': 'Cancelling…',
+        'de': 'Wird abgebrochen…', 'fr': 'Annulation…',
+        'es': 'Cancelando…', 'it': 'Annullamento…',
     },
     'update_download': {
         'ro': 'Descarcă și deschide', 'en': 'Download and open',

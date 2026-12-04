@@ -100,7 +100,7 @@ def test_download_writes_the_installer_and_never_overwrites(tmp_path):
     def opener(request, timeout=None):
         return Response(body, {'Content-Length': str(len(body))})
 
-    first = updater.download(release, tmp_path, opener=opener, progress=seen.append)
+    first = updater.download(release, tmp_path, opener=opener, progress=lambda p, s, e: seen.append(p))
     second = updater.download(release, tmp_path, opener=opener)
     assert first.read_bytes() == body
     assert second != first and second.exists()

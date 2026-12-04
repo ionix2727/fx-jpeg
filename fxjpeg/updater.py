@@ -4,13 +4,17 @@ Standard library only: the app asks for a URL, an opener and a folder, so the
 whole module is testable without a network or a Qt event loop.
 '''
 from dataclasses import dataclass
+import hashlib
 import json
 import platform
 import re
 import sys
+import tarfile
 import tempfile
+import time
 import urllib.error
 import urllib.request
+import zipfile
 from pathlib import Path
 
 from . import APP_VERSION, REPO
@@ -119,8 +123,23 @@ def target_path(release, folder):
     return candidate
 
 
-def _download_track(release, folder, opener, progress=None, cancelled=None):
-    '''Download with speed/ETA tracking. Calls progress with (percent, speed_kbps, eta_sec).'''
+def expected_sha256(notes):
+    '''The SHA256 hash from release notes, or None when none is given.'''
+    match = re.search(r'SHA256:\s*([0-9a-fA-F]{64})', notes or '')
+    return match.group(1).lower() if match else None
+
+
+def _sha256_file(path):
+    '''Compute the SHA256 hex digest of a file.'''
+    digest = hashlib.sha256()
+    with path.open('rb') as handle:
+        for block in iter(lambda: handle.read(CHUNK), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def download(release, folder, opener=urllib.request.urlopen, progress=None, cancelled=None):
+    '''Save the release installer into folder, verify SHA256 if given, return path.'''
     if not release.has_asset:
         raise UpdateError('no installer for this system')
     folder = Path(folder)
@@ -131,8 +150,8 @@ def _download_track(release, folder, opener, progress=None, cancelled=None):
         with opener(request, timeout=TIMEOUT * 4) as response:
             total = int(response.headers.get('Content-Length') or release.asset_size or 0)
             written = 0
-            start = None
-            last_update = 0
+            start = time.monotonic()
+            last_report = start
             with path.open('wb') as handle:
                 while True:
                     if cancelled is not None and cancelled():
@@ -140,41 +159,54 @@ def _download_track(release, folder, opener, progress=None, cancelled=None):
                     block = response.read(CHUNK)
                     if not block:
                         break
-                    written += len(block)
-                    now = len(path.read_bytes()) if path.exists() else 0
-                    # Rough speed tracking: sample every 0.5s
-                    if start is None:
-                        start = now
-                    if now - last_update >= max(1, total // (1024 * 2)) or now >= total:
-                        elapsed = max(1e-3, (now - start) / 1024)
-                        speed = int((written - (now - start)) / max(elapsed, 1))
-                        eta = int((total - now) / max(speed, 1)) if speed > 0 else 0
-                        if progress is not None:
-                            progress(min(100, written * 100 // total), speed, eta)
-                        last_update = now
                     handle.write(block)
+                    written += len(block)
+                    now = time.monotonic()
+                    if now - last_report >= 0.5 or written >= total:
+                        elapsed = max(1e-3, now - start)
+                        speed = int(written / elapsed / 1024)  # KB/s
+                        eta = int((total - written) / max(speed * 1024, 1)) if speed > 0 else 0
+                        if progress is not None:
+                            progress(min(100, written * 100 // total) if total else 0, speed, eta)
+                        last_report = now
     except (urllib.error.URLError, OSError) as error:
         path.unlink(missing_ok=True)
         raise UpdateError(str(error)) from error
+
+    # SHA256 verification (opt-in via release notes).
+    wanted = expected_sha256(release.notes)
+    if wanted is not None:
+        actual = _sha256_file(path)
+        if actual != wanted:
+            path.unlink(missing_ok=True)
+            raise UpdateError('SHA256 mismatch: the download may be corrupted')
+
     return path
 
 
-def download(release, folder, opener=urllib.request.urlopen, progress=None, cancelled=None):
-    '''Save the release installer into folder and return its path.
+def install_update(path):
+    '''Extract a portable archive (.zip/.tar.gz) or return the native installer path.
 
-    Compatibility wrapper: calls _download_track and forwards only percent.
+    Returns (extracted_folder, message). For native installers (.dmg, .exe, .deb,
+    .appimage) the file is left in place and the user runs it directly.
     '''
-    speed_hist = []
-    def progress_wrapper(percent, speed=None, eta=None):
-        if speed is not None:
-            speed_hist.append(speed)
-        avg_speed = int(sum(speed_hist) / max(len(speed_hist), 1)) if speed_hist else 0
-        if progress is not None:
-            # Backward compatibility: old code passes just percent
-            # New code passes (percent, speed, eta)
-            try:
-                progress(percent, avg_speed, eta)
-            except TypeError:
-                progress(percent)
-    return _download_track(release, folder, opener, progress_wrapper, cancelled)
+    path = Path(path)
+    suffix = path.suffix.lower()
+    name = path.name.lower()
 
+    if name.endswith('.tar.gz') or suffix == '.tgz':
+        destination = path.parent / path.stem.replace('.tar', '')
+        destination.mkdir(parents=True, exist_ok=True)
+        with tarfile.open(path, 'r:gz') as archive:
+            archive.extractall(destination, filter='data')
+        return destination, 'Extracted to ' + str(destination)
+
+    if suffix == '.zip':
+        destination = path.parent / path.stem
+        destination.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(path) as archive:
+            archive.extractall(destination)
+        return destination, 'Extracted to ' + str(destination)
+
+    # Native installers: nothing to extract.
+    return path, 'Run the installer directly: ' + str(path)

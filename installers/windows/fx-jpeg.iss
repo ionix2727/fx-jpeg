@@ -1,5 +1,5 @@
 ; Inno Setup script for the Windows installer.
-; Build: ISCC.exe /DAppVersion=1.1.0 packaging\windows\fx-jpeg.iss
+; Build: ISCC.exe /DAppVersion=1.1.0 installers\windows\fx-jpeg.iss
 ; Expects the PyInstaller output in dist\FX JPEG\.
 #define AppName "FX JPEG"
 #define AppPublisher "FxStudio.ro"
@@ -23,14 +23,14 @@ DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 OutputDir=dist
 OutputBaseFilename=FX-JPEG-{#AppVersion}-Windows-x64-Setup
-SetupIconFile=assets\icon.ico
+SetupIconFile={#SourcePath}\..\..\assets\icon.ico
 UninstallDisplayIcon={app}\{#AppExe}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-LicenseFile=NOTICE.md
+LicenseFile={#SourcePath}\..\..\NOTICE.md
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -39,7 +39,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "dist\{#AppName}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourcePath}\..\..\dist\{#AppName}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
