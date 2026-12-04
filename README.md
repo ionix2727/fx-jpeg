@@ -1,8 +1,8 @@
-# FX JPEG
+<h1 align="center">FX JPEG</h1>
 
-![Logo](assets/icon.png)
+<p align="center">![Logo](assets/icon.png)</p>
 
-![Screenshot](assets/interface.png)
+<p align="center">![Screenshot](assets/interface.png)</p>
 
 _Screenshotul interfeței FX JPEG, afișând zona de drop a fișierelor, panoul de setări și butonul de optimizare principal._
 
