@@ -2,7 +2,9 @@
 
 ![Logo](assets/icon.png width=64)
 
-<!-- User will provide screenshot and icon here -->
+![Screenshot](assets/interface.png width=400)
+
+_Screenshotul interfeței FX JPEG, afișând zona de drop a fișierelor, panoul de setări și butonul de optimizare principal._
 
 ## English
 
