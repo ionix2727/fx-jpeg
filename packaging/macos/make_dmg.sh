@@ -5,7 +5,11 @@ set -euo pipefail
 
 VERSION="${1:?usage: make_dmg.sh <version> [app] [dmg]}"
 APP="${2:-dist/FX JPEG.app}"
-OUT="${3:-dist/FX-JPEG-${VERSION}-macOS-arm64.dmg}"
+case "$(uname -m)" in
+  arm64) MAC_LABEL=arm64 ;;
+  *) MAC_LABEL=x64 ;;
+esac
+OUT="${3:-dist/FX-JPEG-${VERSION}-macOS-${MAC_LABEL}.dmg}"
 
 if [ ! -d "$APP" ]; then
   echo "missing app bundle: $APP" >&2
