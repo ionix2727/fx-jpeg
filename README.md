@@ -10,21 +10,28 @@
 
 A desktop application for JPEG optimization and resizing. Processing is local, no account and no upload required.
 
-### One-line installation
+### Installation
 
-#### macOS
+Download the installer for your system from the
+[latest release](https://github.com/ionix2727/fx-jpeg/releases/latest):
+
+| System | File | Install |
+| --- | --- | --- |
+| macOS (Apple Silicon) | `FX-JPEG-<version>-macOS-arm64.dmg` | Open the disk image, drag **FX JPEG** to Applications, then right-click → **Open** on first launch. |
+| Windows 10/11 x64 | `FX-JPEG-Windows-x64.zip` | Extract it, right-click `setup.bat` → **Run as administrator**. |
+| Linux x64, Debian/Ubuntu | `FX-JPEG-<version>-Linux-x64.deb` | `sudo apt install ./FX-JPEG-<version>-Linux-x64.deb` |
+| Linux x64, no root | `FX-JPEG-<version>-Linux-x64.tar.gz` | Extract it and run `FX JPEG/FX JPEG`. |
+
+The application can update itself: **Help → Check for updates** downloads the installer for
+your system. The packages are not notarised by Apple or signed with a Windows certificate,
+so the first launch needs the right-click → Open step on macOS and a SmartScreen
+confirmation on Windows.
+
+#### Build from source
 ```sh
-brew install --cask fxjpeg
-# Or build from source:
-python -m pip install -r requirements-dev.txt && python scripts/build.py
-```
-#### Windows
-```sh
-python -m venv .venv && .venv\Scripts\activate && pip install -r requirements-dev.txt && python scripts/build.py --jpegtran bin\jpegtran.exe --mozjpeg bin\mozjpegtran.exe
-```
-#### Linux (Ubuntu/Debian)
-```sh
-sudo add-apt-repository ppa:libjpeg-turbo/ppa -y && sudo apt-get update && sudo apt-get install -y cmake build-essential python3-dev && python -m venv .venv && source .venv/bin/activate && pip install -r requirements-dev.txt && cmake -S vendor/mozjpeg-4.1.5 -B vendor/mozjpeg-build -DCMAKE_BUILD_TYPE=Release && cmake --build vendor/mozjpeg-build --config Release --target jpegtran-static --parallel 3 && mkdir -p bin && cp vendor/mozjpeg-build/jpegtran-static bin/mozjpegtran && python main.py
+python -m venv .venv && source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python scripts/build.py
 ```
 
 ### Quality Modes
@@ -39,7 +46,7 @@ If you keep originals, the copies occupy additional space. The total shown repre
 
 ### Development
 
-Requires Python 3.13, macOS 13+ or Windows 10/11 x64, native jpegtran from libjpeg-turbo and native mozjpegtran from MozJPEG 4.1.5. The bundled package includes both engines.
+Requires Python 3.13, macOS 13+, Windows 10/11 x64 or Linux x64, native jpegtran from libjpeg-turbo and native mozjpegtran from MozJPEG 4.1.5. The bundled package includes both engines.
 
 ```sh
 python3 -m venv .venv
@@ -64,11 +71,11 @@ cp vendor/mozjpeg-build/jpegtran-static bin/mozjpegtran
 
 On Windows, the resulting executable is `vendor/mozjpeg-build/Release/jpegtran-static.exe`; copy it as `bin/mozjpegtran.exe`.
 
-On Windows, activate the environment with `.venv\Scripts\activate`, use `python` and put `jpegtran.exe` and `mozjpegtran.exe` in `bin/`, or point them with `python scripts.build.py --jpegtran C:\path\jpegtran.exe --mozjpeg C:\path\mozjpegtran.exe`. The engine can be compiled statically from libjpeg-turbo per the included workflow. It does not depend on Homebrew on the recipient computer if you use the compiled application.
+On Windows, activate the environment with `.venv\Scripts\activate`, use `python` and put `jpegtran.exe` and `mozjpegtran.exe` in `bin/`, or point them with `python scripts/build.py --jpegtran C:\path\jpegtran.exe --mozjpeg C:\path\mozjpegtran.exe`. The engine can be compiled statically from libjpeg-turbo per the included workflow. It does not depend on Homebrew on the recipient computer if you use the compiled application.
 
 ### Packaging
 
-The `.github/workflows/build.yml` workflow, triggered manually or by a `v*` tag, compiles both static engines, runs tests and produces artifacts for macOS Apple Silicon and Windows x64. The macOS local bundle is in `dist/FX JPEG.app`. Applications are not distributed signed or notarized. For public distribution the owner's certificates and target-device testing are required.
+The `.github/workflows/build.yml` workflow, triggered manually or by a `v*` tag, compiles both static engines, runs the tests and produces the DMG, the Windows archive and the Linux `.deb`/`.tar.gz`. On a `v*` tag it also attaches those files to the GitHub release, which is what the in-app updater downloads. The macOS local bundle is in `dist/FX JPEG.app`. The macOS app is ad-hoc signed (not notarised) and the Windows installer is not code-signed, so both platforms show a first-launch warning.
 
 ### Verification
 
@@ -78,23 +85,27 @@ Tests cover pixel and metadata identity in lossless mode, orientation/resize, ke
 
 Aplicație desktop pentru optimizarea și redimensionarea fotografiilor JPEG. Procesarea este locală, fără cont și fără upload.
 
-### Instalare pe linie de comandă
+### Instalare
 
-#### macOS
-```sh
-brew install --cask fxjpeg
-# Sau compilare din surse:
-python -m pip install -r requirements-dev.txt && python scripts/build.py
-```
+Descarcă instalatorul potrivit sistemului tău din
+[ultima versiune](https://github.com/ionix2727/fx-jpeg/releases/latest):
 
-#### Windows
-```sh
-python -m venv .venv && .venv\Scripts\activate && pip install -r requirements-dev.txt && python scripts/build.py --jpegtran bin\jpegtran.exe --mozjpeg bin\mozjpegtran.exe
-```
+| Sistem | Fișier | Instalare |
+| --- | --- | --- |
+| macOS (Apple Silicon) | `FX-JPEG-<versiune>-macOS-arm64.dmg` | Deschide imaginea de disc, trage **FX JPEG** în Applications, apoi clic dreapta → **Open** la prima lansare. |
+| Windows 10/11 x64 | `FX-JPEG-Windows-x64.zip` | Extrage arhiva, clic dreapta pe `setup.bat` → **Run as administrator**. |
+| Linux x64, Debian/Ubuntu | `FX-JPEG-<versiune>-Linux-x64.deb` | `sudo apt install ./FX-JPEG-<versiune>-Linux-x64.deb` |
+| Linux x64, fără root | `FX-JPEG-<versiune>-Linux-x64.tar.gz` | Extrage arhiva și rulează `FX JPEG/FX JPEG`. |
 
-#### Linux (Ubuntu/Debian)
+Aplicația se poate actualiza singură: **Help → Check for updates** descarcă instalatorul
+pentru sistemul tău. Pachetele nu sunt notarizate de Apple și nu au certificat Windows,
+așa că prima lansare cere clic dreapta → Open pe macOS și confirmarea SmartScreen pe Windows.
+
+#### Compilare din surse
 ```sh
-sudo add-apt-repository ppa:libjpeg-turbo/ppa -y && sudo apt-get update && sudo apt-get install -y cmake build-essential python3-dev && python -m venv .venv && source .venv/bin/activate && pip install -r requirements-dev.txt && cmake -S vendor/mozjpeg-4.1.5 -B vendor/mozjpeg-build -DCMAKE_BUILD_TYPE=Release && cmake --build vendor/mozjpeg-build --config Release --target jpegtran-static --parallel 3 && mkdir -p bin && cp vendor/mozjpeg-build/jpegtran-static bin/mozjpegtran && python main.py
+python -m venv .venv && source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python scripts/build.py
 ```
 
 ### Moduri de calitate
@@ -109,7 +120,7 @@ Dacă păstrezi originalele, copiile ocupă spațiu suplimentar. Totalul afișat
 
 ### Dezvoltare
 
-Necesită Python 3.13, macOS 13+ sau Windows 10/11 x64, jpegtran nativ din libjpeg-turbo și mozjpegtran nativ din MozJPEG 4.1.5. Pachetul compilat include ambele motoare.
+Necesită Python 3.13, macOS 13+, Windows 10/11 x64 sau Linux x64, jpegtran nativ din libjpeg-turbo și mozjpegtran nativ din MozJPEG 4.1.5. Pachetul compilat include ambele motoare.
 
 ```sh
 python3 -m venv .venv
@@ -134,11 +145,11 @@ cp vendor/mozjpeg-build/jpegtran-static bin/mozjpegtran
 
 Pe Windows, executabilul rezultat este `vendor/mozjpeg-build/Release/jpegtran-static.exe`; copiază-l ca `bin/mozjpegtran.exe`.
 
-Pe Windows, activează mediul cu `.venv\Scripts\activate`, folosește `python` și pune `jpegtran.exe` și `mozjpegtran.exe` în `bin/`, sau indică-le prin `python scripts.build.py --jpegtran C:\path\jpegtran.exe --mozjpeg C:\path\mozjpegtran.exe`. Motorul poate fi compilat static din libjpeg-turbo conform workflow-ului inclus. Nu depinde de Homebrew pe calculatorul destinatar dacă folosești aplicația compilată.
+Pe Windows, activează mediul cu `.venv\Scripts\activate`, folosește `python` și pune `jpegtran.exe` și `mozjpegtran.exe` în `bin/`, sau indică-le prin `python scripts/build.py --jpegtran C:\path\jpegtran.exe --mozjpeg C:\path\mozjpegtran.exe`. Motorul poate fi compilat static din libjpeg-turbo conform workflow-ului inclus. Nu depinde de Homebrew pe calculatorul destinatar dacă folosești aplicația compilată.
 
 ### Pachete
 
-Workflow-ul `.github/workflows/build.yml`, pornit manual sau printr-un tag `v*`, compilează ambele motoare statice, rulează testele și produce artefacte pentru macOS Apple Silicon și Windows x64. Aplicația locală macOS este în `dist/FX JPEG.app`. Aplicațiile nu sunt distribuite semnate sau notarizate. Pentru distribuție publică sunt necesare certificatul proprietarului și testarea pe calculatoarele țintă. Windows și Mac Intel nu sunt validate prin rulare pe acest Mac.
+Workflow-ul `.github/workflows/build.yml`, pornit manual sau printr-un tag `v*`, compilează ambele motoare statice, rulează testele și produce DMG-ul, arhiva Windows și pachetele Linux `.deb`/`.tar.gz`. La un tag `v*` le atașează și versiunii GitHub, de unde le descarcă updater-ul din aplicație. Aplicația locală macOS este în `dist/FX JPEG.app`. Aplicația macOS este semnată ad-hoc (nu notarizată), iar instalatorul Windows nu are certificat de semnare, așa că ambele afișează un avertisment la prima lansare.
 
 ### Verificări
 
