@@ -2,7 +2,8 @@
 setlocal enabledelayedexpansion
 
 :: FX JPEG - One-Step Windows Installer (copies the bundled app and registers it)
-:: Run this script as Administrator. DEFAULT_VERSION is stamped by scripts/build.py.
+:: Run this script as Administrator; it asks for elevation itself when needed.
+:: DEFAULT_VERSION is stamped by scripts/build.py.
 
 set "APP_NAME=FX JPEG"
 set "APP_PUBLISHER=FxStudio.ro"
@@ -14,22 +15,34 @@ echo  FX JPEG - One-Step Windows Installer
 echo ============================================
 echo.
 
-:: Check for admin rights
-net session >nul 2>&1
-if %errorlevel% neq 0 (
-    echo Requesting administrator privileges...
-    powershell -Command "Start-Process '%~f0' -Verb RunAs"
-    exit /b
-)
+:: Check for admin rights. The marker argument stops a relaunch loop if the
+:: check itself fails on a hardened system.
+if /i "%~1"=="elevated" goto installing
+fltmc >nul 2>&1
+if %errorlevel% equ 0 goto installing
+echo Requesting administrator privileges...
+powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -ArgumentList 'elevated' -Verb RunAs"
+exit /b
+:installing
 
 :: Only announce a newer release: this script always installs the version bundled with it.
 echo Checking the latest release on GitHub...
 set "LATEST_VERSION="
 for /f "usebackq delims=" %%v in (`powershell -NoProfile -Command "try { (Invoke-RestMethod -Uri 'https://api.github.com/repos/%REPO%/releases/latest').tag_name.TrimStart('v') } catch { }" 2^>nul`) do set "LATEST_VERSION=%%v"
 
-:: Create install directory
+:: Replace a previous installation instead of copying over it: files that the
+:: new version no longer ships would otherwise stay behind and break the app.
 set "INSTALL_DIR=%ProgramFiles%\%APP_NAME%"
-if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
+if exist "%INSTALL_DIR%" (
+    echo Replacing the previous installation...
+    rmdir /S /Q "%INSTALL_DIR%" >nul 2>&1
+)
+if exist "%INSTALL_DIR%" (
+    echo ERROR: Could not replace "%INSTALL_DIR%". Close FX JPEG and run this again.
+    pause
+    exit /b 1
+)
+mkdir "%INSTALL_DIR%"
 if not exist "%INSTALL_DIR%" (
     echo ERROR: Could not create "%INSTALL_DIR%".
     pause
@@ -74,6 +87,14 @@ set "UNINSTALL_KEY=HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\%APP
 set "UNINSTALLER=%INSTALL_DIR%\uninstall.bat"
 echo Writing uninstaller...
 > "%UNINSTALLER%" echo @echo off
+>>"%UNINSTALLER%" echo :: Deleting from Program Files and HKLM needs elevation, and a batch
+>>"%UNINSTALLER%" echo :: file never gets it on its own, so relaunch through UAC once.
+>>"%UNINSTALLER%" echo if /i "%%~1"=="elevated" goto uninstall
+>>"%UNINSTALLER%" echo fltmc ^>nul 2^>^&1
+>>"%UNINSTALLER%" echo if %%errorlevel%% equ 0 goto uninstall
+>>"%UNINSTALLER%" echo powershell -NoProfile -Command "Start-Process -FilePath '%%~f0' -ArgumentList 'elevated' -Verb RunAs"
+>>"%UNINSTALLER%" echo exit /b
+>>"%UNINSTALLER%" echo :uninstall
 >>"%UNINSTALLER%" echo del "%STARTMENU%\%APP_NAME%.lnk" ^>nul 2^>^&1
 >>"%UNINSTALLER%" echo rmdir "%STARTMENU%" ^>nul 2^>^&1
 >>"%UNINSTALLER%" echo del "%DESKTOP%\%APP_NAME%.lnk" ^>nul 2^>^&1
