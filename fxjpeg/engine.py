@@ -387,7 +387,9 @@ def process(source, options, progress=None, cancelled=None):
             shutil.copyfile(source, temp)
             after = before
         shutil.copystat(source, temp)
-        with temp.open('rb') as durable:
+        # Flush before publishing. Windows rejects fsync on a read-only handle,
+        # so the file has to be opened for writing here.
+        with temp.open('r+b') as durable:
             os.fsync(durable.fileno())
         report(0.97, 'Salvez rezultatul verificat')
         backup, digest = None, ''
