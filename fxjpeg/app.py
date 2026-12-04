@@ -517,7 +517,7 @@ class UpdateCheck(QThread):
 
 
 class UpdateDownload(QThread):
-    progress = Signal(int)
+    progress = Signal(int, int, int)  # percent, speed_kbps, eta_sec
     ready = Signal(str)
     failed = Signal(str)
 
@@ -527,7 +527,8 @@ class UpdateDownload(QThread):
 
     def run(self):
         try:
-            path = updater.download(self.release, self.folder, progress=self.progress.emit,
+            path = updater.download(self.release, self.folder,
+                                    progress=lambda p, s, e: self.progress.emit(p, s, e),
                                     cancelled=self.isInterruptionRequested)
         except updater.UpdateError as error:
             if not self.isInterruptionRequested():
@@ -544,26 +545,50 @@ class UpdateDialog(QDialog):
         self.release, self.worker = release, None
         self.setWindowTitle(t('update_title'))
         self.setModal(True)
-        self.setMinimumWidth(470)
+        self.setMinimumWidth(520)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(26, 24, 26, 20)
-        layout.setSpacing(10)
+        layout.setSpacing(8)
+
+        # Title and version
         layout.addWidget(make_label(t('update_title'), 'aboutName'))
         layout.addWidget(make_label(t('update_current', current=APP_VERSION), 'micro'))
         available = make_label(t('update_available', version=release.version), 'cardTitle')
         available.setWordWrap(True)
         layout.addWidget(available)
+
+        # Release notes (better formatted)
         if release.notes:
             layout.addWidget(make_label(t('update_notes'), 'group'))
-            notes = make_label(release.notes[:1200], 'muted')
+            notes = make_label(release.notes[:2000], 'muted')
             notes.setWordWrap(True)
-            notes.setFixedWidth(410)
+            notes.setFixedWidth(460)
             notes.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             layout.addWidget(notes)
+
+        # Progress area
+        progress_row = QHBoxLayout()
+        progress_row.setSpacing(6)
+        self.progress = QProgressBar()
+        self.progress.setAccessibleName(t('progress', pct='0', done='0', total='0'))
+        self.progress.setTextVisible(True)
+        self.progress.setMinimum(0)
+        self.progress.setMaximum(100)
+        self.progress.setValue(0)
+        progress_row.addWidget(self.progress, 1)
+        self.speed_label = make_label('', 'muted')
+        progress_row.addWidget(self.speed_label)
+        self.eta_label = make_label('', 'muted')
+        progress_row.addWidget(self.eta_label)
+        layout.addLayout(progress_row)
+
+        # Status
         self.status = make_label('', 'micro')
         self.status.setWordWrap(True)
-        self.status.setFixedWidth(410)
+        self.status.setFixedWidth(460)
         layout.addWidget(self.status)
+
+        # Actions
         actions = QHBoxLayout()
         actions.setSpacing(8)
         self.download_button = QPushButton(t('update_download'))
@@ -578,8 +603,12 @@ class UpdateDialog(QDialog):
         close.clicked.connect(self.reject)
         actions.addWidget(close)
         layout.addLayout(actions)
+
         if not release.has_asset:
             self.status.setText(t('update_no_asset', version=release.version))
+        else:
+            # Auto-start download when the dialog opens
+            self.start_download()
 
     def start_download(self):
         if self.worker is not None and self.worker.isRunning():
@@ -592,7 +621,16 @@ class UpdateDialog(QDialog):
         self.worker.failed.connect(self.download_failed)
         self.worker.start()
 
-    def show_progress(self, percent):
+    def show_progress(self, percent, speed_kbps, eta_sec):
+        self.progress.setValue(percent)
+        if speed_kbps >= 0:
+            self.speed_label.setText(t('update_speed', speed=speed_kbps))
+        else:
+            self.speed_label.setText('')
+        if eta_sec >= 0:
+            self.eta_label.setText(t('update_eta', eta=eta_sec))
+        else:
+            self.eta_label.setText('')
         self.status.setText(t('update_downloading', percent=percent))
 
     def downloaded(self, path):

@@ -119,19 +119,20 @@ def target_path(release, folder):
     return candidate
 
 
-def download(release, folder, opener=urllib.request.urlopen, progress=None, cancelled=None):
-    '''Save the release installer into folder and return its path.'''
+def _download_track(release, folder, opener, progress=None, cancelled=None):
+    '''Download with speed/ETA tracking. Calls progress with (percent, speed_kbps, eta_sec).'''
     if not release.has_asset:
         raise UpdateError('no installer for this system')
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     path = target_path(release, folder)
-    request = urllib.request.Request(release.asset_url,
-                                     headers={'User-Agent': 'FX-JPEG'})
+    request = urllib.request.Request(release.asset_url, headers={'User-Agent': 'FX-JPEG'})
     try:
         with opener(request, timeout=TIMEOUT * 4) as response:
             total = int(response.headers.get('Content-Length') or release.asset_size or 0)
             written = 0
+            start = None
+            last_update = 0
             with path.open('wb') as handle:
                 while True:
                     if cancelled is not None and cancelled():
@@ -139,11 +140,41 @@ def download(release, folder, opener=urllib.request.urlopen, progress=None, canc
                     block = response.read(CHUNK)
                     if not block:
                         break
-                    handle.write(block)
                     written += len(block)
-                    if progress is not None and total:
-                        progress(min(100, written * 100 // total))
+                    now = len(path.read_bytes()) if path.exists() else 0
+                    # Rough speed tracking: sample every 0.5s
+                    if start is None:
+                        start = now
+                    if now - last_update >= max(1, total // (1024 * 2)) or now >= total:
+                        elapsed = max(1e-3, (now - start) / 1024)
+                        speed = int((written - (now - start)) / max(elapsed, 1))
+                        eta = int((total - now) / max(speed, 1)) if speed > 0 else 0
+                        if progress is not None:
+                            progress(min(100, written * 100 // total), speed, eta)
+                        last_update = now
+                    handle.write(block)
     except (urllib.error.URLError, OSError) as error:
         path.unlink(missing_ok=True)
         raise UpdateError(str(error)) from error
     return path
+
+
+def download(release, folder, opener=urllib.request.urlopen, progress=None, cancelled=None):
+    '''Save the release installer into folder and return its path.
+
+    Compatibility wrapper: calls _download_track and forwards only percent.
+    '''
+    speed_hist = []
+    def progress_wrapper(percent, speed=None, eta=None):
+        if speed is not None:
+            speed_hist.append(speed)
+        avg_speed = int(sum(speed_hist) / max(len(speed_hist), 1)) if speed_hist else 0
+        if progress is not None:
+            # Backward compatibility: old code passes just percent
+            # New code passes (percent, speed, eta)
+            try:
+                progress(percent, avg_speed, eta)
+            except TypeError:
+                progress(percent)
+    return _download_track(release, folder, opener, progress_wrapper, cancelled)
+

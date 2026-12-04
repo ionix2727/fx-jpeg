@@ -698,6 +698,21 @@ STRINGS = {
         'ro': 'Ce este nou', 'en': 'What is new', 'de': 'Was ist neu',
         'fr': 'Nouveautés', 'es': 'Novedades', 'it': 'Novità',
     },
+    'update_downloading': {
+        'ro': 'Se descarcă… {percent}%', 'en': 'Downloading… {percent}%',
+        'de': 'Wird heruntergeladen… {percent} %', 'fr': 'Téléchargement… {percent} %',
+        'es': 'Descargando… {percent} %', 'it': 'Download… {percent} %',
+    },
+    'update_speed': {
+        'ro': 'Viteza: {speed} KB/s', 'en': 'Speed: {speed} KB/s',
+        'de': 'Geschwindigkeit: {speed} KB/s', 'fr': 'Vitesse : {speed} Ko/s',
+        'es': 'Velocidad: {speed} KB/s', 'it': 'Velocità: {speed} KB/s',
+    },
+    'update_eta': {
+        'ro': 'ETA: {eta} sec', 'en': 'ETA: {eta} sec',
+        'de': 'ETA: {eta} sec', 'fr': 'EPT : {eta} s',
+        'es': 'ETA: {eta} sec', 'it': 'ETA: {eta} sec',
+    },
     'update_download': {
         'ro': 'Descarcă și deschide', 'en': 'Download and open',
         'de': 'Herunterladen und öffnen', 'fr': 'Télécharger et ouvrir',
@@ -707,11 +722,6 @@ STRINGS = {
         'ro': 'Pagina versiunii', 'en': 'Release page', 'de': 'Release-Seite',
         'fr': 'Page de la version', 'es': 'Página de la versión',
         'it': 'Pagina della versione',
-    },
-    'update_downloading': {
-        'ro': 'Se descarcă… {percent}%', 'en': 'Downloading… {percent}%',
-        'de': 'Wird heruntergeladen… {percent} %', 'fr': 'Téléchargement… {percent} %',
-        'es': 'Descargando… {percent} %', 'it': 'Download… {percent} %',
     },
     'update_ready': {
         'ro': 'Salvat în {folder}. Instalatorul s-a deschis.',
