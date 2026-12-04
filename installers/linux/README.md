@@ -1,77 +1,81 @@
-# FX JPEG — Linux Installer (1.1.0)
+# FX JPEG — Linux installer (1.1.0)
 
-## Option 1: Portable Archive (tar.gz) — Recommended
+Download the files for this version from
+[GitHub Releases](https://github.com/ionix2727/fx-jpeg/releases): the release carries
+`FX-JPEG-1.1.0-Linux-x64.deb` and `FX-JPEG-1.1.0-Linux-x64.tar.gz`, both built by the
+`Desktop builds` workflow on Ubuntu 22.04. They need glibc 2.35 or newer
+(Ubuntu 22.04+, Debian 12+, Linux Mint 21+).
 
-1. **Extract** — Open a terminal in the directory containing the archive and run:
+## Option 1: portable archive (tar.gz) — no root required
+
+1. **Extract** the archive in the folder where you want the application:
    ```bash
    tar -xzf FX-JPEG-1.1.0-Linux-x64.tar.gz
    ```
    This creates a `FX JPEG/` directory.
 
-2. **Run the app** — Enter the extracted directory and launch:
+2. **Run the app**:
    ```bash
    cd "FX JPEG"
-   ./FX JPEG
+   ./"FX JPEG"
    ```
 
-3. **Or add to PATH** (optional) — To run `fx-jpeg` from anywhere:
+3. **Optional — add to PATH**, so `fx-jpeg` works from any directory (run this from
+   inside the extracted `FX JPEG/` folder):
    ```bash
-   sudo ln -s "$(pwd)/FX JPEG/FX JPEG" /usr/local/bin/fx-jpeg
+   sudo ln -s "$(pwd)/FX JPEG" /usr/local/bin/fx-jpeg
    ```
-   Then simply run `fx-jpeg` from any terminal.
 
-4. **Create a desktop shortcut** (optional) — Create a file `~/.local/share/applications/fx-jpeg.desktop` with:
+4. **Optional — application menu entry**: create
+   `~/.local/share/applications/fx-jpeg.desktop`:
    ```ini
    [Desktop Entry]
-   Name=FX JPEG
-   Exec=/usr/local/bin/fx-jpeg
-   Terminal=false
-   Icon=/opt/fx-jpeg/assets/icon.png
    Type=Application
+   Name=FX JPEG
+   Exec=/usr/local/bin/fx-jpeg %F
+   Icon=image-x-generic
+   Terminal=false
    Categories=Graphics;Photography;
+   MimeType=image/jpeg;
    ```
 
-## Option 2: Debian (.deb) — Ubuntu/Debian/Mint
+## Option 2: Debian package (.deb) — Ubuntu/Debian/Mint
 
-> **Note:** This requires `dpkg-deb` to be installed. If you cannot build the .deb,
-> use the tar.gz portable archive above instead.
-
-1. **Build the package** — From the `packaging/linux/` directory:
+1. **Install** it with `apt`, which also pulls in the Qt libraries it needs:
    ```bash
-   ./package.sh 1.1.0 "dist/FX JPEG"
+   sudo apt install ./FX-JPEG-1.1.0-Linux-x64.deb
    ```
-   This produces `FX-JPEG-1.1.0-Linux-x64.deb` in the `dist/` folder.
 
-2. **Install the package**:
+2. **Launch FX JPEG** from the application menu, or run `fx-jpeg` in a terminal.
+
+3. **Remove** it with:
    ```bash
-   sudo dpkg -i FX-JPEG-1.1.0-Linux-x64.deb
+   sudo apt remove fx-jpeg
    ```
 
-3. **Launch FX JPEG** — Find it in your application menu, or run `fx-jpeg` from terminal.
+The package installs the application in `/opt/fx-jpeg/`, adds the `/usr/bin/fx-jpeg`
+symlink, a menu entry and a 512×512 icon. It contains no post-install script.
 
-4. **Post-install** — The script creates a symlink at `/usr/local/bin/fx-jpeg` and
-   installs a `.desktop` file and a 512x512 icon.
+## Building it yourself
 
-## Running the Application
+From the repository root:
 
-- FX JPEG runs natively on **Linux x64** (Ubuntu 20.04+, Debian 10+, Linux Mint 20+, etc.).
-- All processing happens locally — no account, no upload, no telemetry.
-- The app compares JPEG variants, decodes each one, and keeps the smallest result
-  that still matches the original pixels visually.
-- If you experience missing dependencies, install:
-  ```bash
-  sudo apt-get install libgl1 libegl1 libxkbcommon-x11-0 libdbus-1-3 libfontconfig1
-  ```
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+python scripts/build.py --jpegtran bin/jpegtran --mozjpeg bin/mozjpegtran
+packaging/linux/package.sh 1.1.0 "dist/FX JPEG"
+```
 
-## Removal
-
-- **Portable**: Delete the `FX JPEG/` directory you extracted.
-- ** .deb**: `sudo apt remove fx-jpeg` or `sudo dpkg -r fx-jpeg`.
+`package.sh` needs `dpkg-deb` (package `dpkg`) and writes both files into `dist/`.
 
 ## Notes
 
-- The tar.gz archive is **self-contained** — no root access required.
-- The .deb package installs to `/opt/fx-jpeg/` with a symlink at `/usr/bin/fx-jpeg`.
-- This build targets **Linux x64** (64-bit Intel/AMD processors).
-- ARM64 (Apple Silicon via Rosetta2) is not officially supported; use the portable tar.gz
-  approach and run the binary directly.
+- Everything runs locally: no account, no upload, no telemetry.
+- If Qt complains about missing libraries, install:
+  ```bash
+  sudo apt-get install libgl1 libegl1 libxkbcommon-x11-0 libdbus-1-3 libfontconfig1
+  ```
+- The published build targets **Linux x64** (64-bit Intel/AMD). There is no ARM64
+  build; on ARM64, build the application and the two `jpegtran` binaries yourself with
+  the steps above.

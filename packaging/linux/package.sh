@@ -26,12 +26,30 @@ install -m 644 "$ROOT/assets/icon.png" \
   "$STAGE/usr/share/icons/hicolor/512x512/apps/fx-jpeg.png"
 
 SIZE_KB="$(du -sk "$STAGE/opt" | cut -f1)"
+# dpkg can report a host triple (e.g. darwin-arm64) when it is not the Debian
+# dpkg, so only trust it when it names a Debian architecture.
+ARCH="$(dpkg --print-architecture 2>/dev/null || true)"
+case "$ARCH" in
+  amd64|arm64|armhf|i386) ;;
+  *)
+    case "$(uname -m)" in
+      x86_64) ARCH=amd64 ;;
+      aarch64|arm64) ARCH=arm64 ;;
+      *) ARCH=amd64 ;;
+    esac
+    ;;
+esac
+case "$ARCH" in
+  amd64) LABEL=x64 ;;
+  arm64) LABEL=arm64 ;;
+  *) LABEL="$ARCH" ;;
+esac
 cat > "$STAGE/DEBIAN/control" <<CONTROL
 Package: fx-jpeg
 Version: $VERSION
 Section: graphics
 Priority: optional
-Architecture: amd64
+Architecture: $ARCH
 Maintainer: FxStudio.ro Team <contact@fxstudio.ro>
 Installed-Size: $SIZE_KB
 Depends: libgl1, libegl1, libxkbcommon-x11-0, libdbus-1-3, libfontconfig1
@@ -45,8 +63,8 @@ Description: Local JPEG optimizer with a verified lossless mode
 CONTROL
 chmod 644 "$STAGE/DEBIAN/control"
 
-DEB="$OUT_DIR/FX-JPEG-${VERSION}-Linux-x64.deb"
-TARBALL="$OUT_DIR/FX-JPEG-${VERSION}-Linux-x64.tar.gz"
+DEB="$OUT_DIR/FX-JPEG-${VERSION}-Linux-${LABEL}.deb"
+TARBALL="$OUT_DIR/FX-JPEG-${VERSION}-Linux-${LABEL}.tar.gz"
 mkdir -p "$OUT_DIR"
 rm -f "$DEB" "$TARBALL"
 dpkg-deb --root-owner-group --build "$STAGE" "$DEB"

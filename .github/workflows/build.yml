@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, windows-latest]
+        os: [macos-14, ubuntu-22.04, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -47,6 +47,12 @@ jobs:
           cp vendor/libjpeg-turbo/README.ijg assets/libjpeg-README.ijg
           cp vendor/mozjpeg/LICENSE.md assets/MozJPEG-LICENSE.md
           cp vendor/mozjpeg/README.ijg assets/MozJPEG-README.ijg
+      # PySide6 needs these to load Qt offscreen on a bare Linux runner.
+      - name: Install Linux runtime libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 libdbus-1-3 libfontconfig1
       - run: python -m pytest -q
         env:
           QT_QPA_PLATFORM: offscreen
@@ -55,8 +61,12 @@ jobs:
         run: |
           if [[ "$RUNNER_OS" == "Windows" ]]; then
             python scripts/build.py --jpegtran bin/jpegtran.exe --mozjpeg bin/mozjpegtran.exe
+          elif [[ "$RUNNER_OS" == "Linux" ]]; then
+            python scripts/build.py --jpegtran bin/jpegtran --mozjpeg bin/mozjpegtran
+            bash packaging/linux/package.sh "$(python -c 'import fxjpeg; print(fxjpeg.APP_VERSION)')"
           else
             python scripts/build.py --jpegtran bin/jpegtran --mozjpeg bin/mozjpegtran
+            bash packaging/macos/make_dmg.sh "$(python -c 'import fxjpeg; print(fxjpeg.APP_VERSION)')"
             ditto -c -k --sequesterRsrc --keepParent "dist/FX JPEG.app" "dist/FX-JPEG-macOS.zip"
           fi
       - name: Create Windows portable archive
@@ -65,7 +75,6 @@ jobs:
         run: |
           cd dist
           zip -r FX-JPEG-Windows-x64.zip "FX JPEG/"
-          cp ../installers/windows/setup.bat "FX JPEG/setup.bat"
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Windows'
         with:
@@ -76,3 +85,36 @@ jobs:
         with:
           name: FX-JPEG-macOS-AppleSilicon
           path: dist/FX-JPEG-macOS.zip
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'macOS'
+        with:
+          name: FX-JPEG-macOS-DMG
+          path: dist/*.dmg
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: FX-JPEG-Linux-x64
+          path: |
+            dist/FX-JPEG-*-Linux-x64.deb
+            dist/FX-JPEG-*-Linux-x64.tar.gz
+
+  release:
+    name: Publish release assets
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/FX-JPEG-macOS.zip
+            artifacts/FX-JPEG-*.dmg
+            artifacts/FX-JPEG-Windows-x64.zip
+            artifacts/FX-JPEG-*-Linux-x64.deb
+            artifacts/FX-JPEG-*-Linux-x64.tar.gz

@@ -1,35 +1,33 @@
-# FX JPEG — macOS Installer (1.1.0)
+# FX JPEG — macOS installer (1.1.0)
 
-## Disk Image (DMG) Installation
+Download the disk image from [GitHub Releases](https://github.com/ionix2727/fx-jpeg/releases)
+(`FX-JPEG-<version>-macOS-arm64.dmg`). The copy in this folder is the 1.1.0 build.
 
-1. **Download** — The `.dmg` file is a disk image. Double-click it to mount.
+## Disk image (DMG) installation
 
-2. **Drag to Applications** — A window will open with an FX JPEG.app icon and an Applications folder icon.
-   Drag **FX JPEG.app** onto the **Applications** folder copy to install it.
+1. **Open** — Double-click the `.dmg` to mount it.
 
-3. **First Launch** — macOS may show a warning that the app is from an unidentified developer:
-   - Right-click (or Control-click) on **FX JPEG** in Applications
-   - Select **Open** from the context menu
-   - Click **Open** in the confirmation dialog
+2. **Drag to Applications** — Drag **FX JPEG.app** onto the **Applications** folder in
+   the window that opens.
 
-   Alternatively, go to **System Settings → Privacy & Security** and click **Open Anyway** next to the FX JPEG entry.
+3. **First launch** — macOS warns that the app is from an unidentified developer:
+   - Right-click (or Control-click) **FX JPEG** in Applications
+   - Choose **Open**, then **Open** again in the dialog
 
-4. **Remove Quarantine Flag** (optional, for automatic launching):
-   - Open **Terminal**
-   - Run: `xattr -dr com.apple.quarantine /Applications/FX\ JPEG.app`
-   - You may need to enter your administrator password
+   Alternatively use **System Settings → Privacy & Security → Open Anyway**.
 
-5. **Launch FX JPEG** — Find FX JPEG in Launchpad or Applications and click to open.
+4. **Remove the quarantine flag** (optional, needed only if macOS still refuses):
+   - Double-click **Remove quarantine.command** in the disk image, or run:
+     ```bash
+     xattr -dr com.apple.quarantine "/Applications/FX JPEG.app"
+     ```
 
-## Post-Installation
-
-- The first time you launch FX JPEG, you may be asked to grant access to images/folders.
-- No account, login, or telemetry is required — everything runs locally on your Mac.
-- To remove the app, simply drag FX JPEG.app to the Trash.
+5. **Launch** — Open FX JPEG from Launchpad or Applications.
 
 ## Notes
 
-- This disk image is built for **Apple Silicon (arm64)** macOS 10.15+.
-- The app is signed locally. If notarization warnings appear, right-click → Open bypasses them.
-- No internet connection is required after the initial download.
-- For a cleaner experience, see the included `Remove quarantine.command` script inside the disk image if you need to clear the quarantine flag via Terminal.
+- The build targets **Apple Silicon (arm64)**, macOS 11 or newer.
+- The app is ad-hoc signed, not notarised by Apple, which is why the first launch
+  needs the right-click → Open step.
+- Everything runs locally: no account, no upload, no telemetry.
+- To remove it, drag **FX JPEG.app** to the Trash.

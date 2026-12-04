@@ -2,7 +2,7 @@ import platform
 import sys
 from math import cos, pi, sin
 from pathlib import Path
-from PySide6.QtCore import Qt, QThread, Signal, QUrl, QSettings, QPointF, QRectF, QSize
+from PySide6.QtCore import Qt, QThread, QTimer, Signal, QUrl, QSettings, QPointF, QRectF, QSize
 from PySide6.QtGui import (QAction, QColor, QDesktopServices, QFont, QGuiApplication, QIcon,
     QKeySequence, QPainter, QPainterPath, QPalette, QPen, QPixmap, QPolygonF)
 from PySide6.QtWidgets import (QApplication, QDialog, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QMainWindow, QWidget, QVBo
     QTableWidget,
     QTableWidgetItem, QHeaderView, QProgressBar, QMenu, QMessageBox, QFrame, QAbstractItemView,
     QSizePolicy)
-from . import APP_NAME, APP_VERSION, COPYRIGHT, RELEASES_URL
+from . import APP_NAME, APP_VERSION, COPYRIGHT, RELEASES_URL, REPO
 from . import updater
 from .engine import Options, Cancelled, discover, process, lossless_variants, undo_batch
 from .i18n import LANGUAGES, language, set_language, t
@@ -260,7 +260,7 @@ class Worker(QThread):
         for index, path in enumerate(self.files):
             if self.isInterruptionRequested():
                 break
-            def report(fraction, label):
+            def report(fraction, label, index=index):
                 self.progress.emit(index, fraction, label)
             try:
                 result = process(path, self.options, progress=report,
@@ -513,7 +513,7 @@ class UpdateCheck(QThread):
     def run(self):
         try:
             self.found.emit(updater.fetch_latest())
-        except updater.UpdateError as error:
+        except Exception as error:  # no network, odd payload: never kill the app
             self.failed.emit(str(error))
 
 
@@ -531,7 +531,7 @@ class UpdateDownload(QThread):
             path = updater.download(self.release, self.folder,
                                     progress=lambda p, s, e: self.progress.emit(p, s, e),
                                     cancelled=self.isInterruptionRequested)
-        except updater.UpdateError as error:
+        except Exception as error:  # disk, network or verification failure
             if not self.isInterruptionRequested():
                 self.failed.emit(str(error))
             return
@@ -541,7 +541,7 @@ class UpdateDownload(QThread):
 class UpdateDialog(QDialog):
     '''The published version, its notes, and its installer for this system.'''
 
-    def __init__(self, release, parent=None):
+    def __init__(self, release, parent=None, autostart=False):
         super().__init__(parent)
         self.release, self.worker = release, None
         self.setWindowTitle(t('update_title'))
@@ -611,8 +611,8 @@ class UpdateDialog(QDialog):
 
         if not release.has_asset:
             self.status.setText(t('update_no_asset', version=release.version))
-        else:
-            # Auto-start download when the dialog opens
+        elif autostart:
+            # The launch prompt already asked; opening the dialog is the answer.
             self.start_download()
 
     def start_download(self):
@@ -653,7 +653,12 @@ class UpdateDialog(QDialog):
     def closeEvent(self, event):
         if self.worker is not None and self.worker.isRunning():
             self.worker.requestInterruption()
-            self.worker.wait(5000)
+            # A read already in flight can take a while; do not destroy the
+            # dialog (and the running QThread with it) before it returns.
+            if not self.worker.wait(30000):
+                self.status.setText(t('update_cancelling'))
+                event.ignore()
+                return
         super().closeEvent(event)
 
 
@@ -948,6 +953,33 @@ class Window(QMainWindow):
         self.update_destination_note()
         self.apply_theme()
 
+    def check_updates_on_launch(self):
+        '''Quiet launch-time check, run after the window is visible.
+
+        Only a newer release interrupts the user; a failure stays silent. The
+        request runs in UpdateCheck so the window never waits on the network.
+        '''
+        if self.update_check is not None and self.update_check.isRunning():
+            return
+        self.update_check = UpdateCheck(self)
+        self.update_check.found.connect(self.update_found_on_launch)
+        self.update_check.failed.connect(lambda error: None)
+        self.update_check.start()
+
+    def update_found_on_launch(self, release):
+        if not updater.is_newer(release.version):
+            return
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Information)
+        box.setWindowTitle(t('update_title'))
+        box.setText(t('update_launch', version=release.version))
+        now = box.addButton(t('update_now'), QMessageBox.ButtonRole.AcceptRole)
+        later = box.addButton(t('update_later'), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(later)
+        box.exec()
+        if box.clickedButton() is now:
+            UpdateDialog(release, self, autostart=True).exec()
+
     def build_menu(self):
         '''The macOS application menu: About carries the version and the team links.'''
         menu = self.menuBar().addMenu(APP_NAME)
@@ -1027,7 +1059,7 @@ class Window(QMainWindow):
             '',
         ]
         body = urllib.parse.quote('\n'.join(body_lines))
-        url = f'https://github.com/ionix2727/fx-jpeg/issues/new?title={title}&body={body}'
+        url = f'https://github.com/{REPO}/issues/new?title={title}&body={body}'
         QDesktopServices.openUrl(QUrl(url))
 
     def build_theme_button(self):
@@ -1491,7 +1523,7 @@ class Window(QMainWindow):
     def closeEvent(self, event):
         # Closing cancels the batch: the engine kills its encoder process, then the
         # threads are joined so no QThread is destroyed while still running.
-        threads = (self.worker, self.scanner)
+        threads = (self.worker, self.scanner, self.update_check)
         for thread in threads:
             if thread is not None and thread.isRunning():
                 thread.requestInterruption()
@@ -1518,4 +1550,5 @@ def main():
         app.setWindowIcon(QIcon(str(icon)))
     window = Window()
     window.show()
+    QTimer.singleShot(0, window.check_updates_on_launch)
     sys.exit(app.exec())

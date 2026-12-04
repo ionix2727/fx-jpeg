@@ -4,6 +4,7 @@ import os
 import plistlib
 from pathlib import Path
 import platform
+import re
 import subprocess
 import sys
 
@@ -56,12 +57,33 @@ if sys.platform == 'darwin':
 subprocess.run(command, check=True)
 dist = ROOT / 'dist'
 if sys.platform == 'darwin':
+    # AppleDouble files left by the exFAT volume make codesign treat them as
+    # nested components, so the bundle ships with a broken seal. Strip first.
+    strip_appledouble(dist)
     # PyInstaller leaves the version at 0.0.0; Finder and the About panel read these keys.
     info_path = dist / f'{APP_NAME}.app' / 'Contents' / 'Info.plist'
     info = plistlib.loads(info_path.read_bytes())
     info.update({'CFBundleShortVersionString': APP_VERSION, 'CFBundleVersion': APP_VERSION,
                  'NSHumanReadableCopyright': COPYRIGHT})
     info_path.write_bytes(plistlib.dumps(info))
+    # Writing the plist on a non-HFS volume creates an AppleDouble twin again,
+    # and codesign treats it as a nested component and refuses to sign.
+    strip_appledouble(dist)
+    # Editing Info.plist invalidates the signature PyInstaller wrote; sign again so
+    # the app is not reported as damaged once it carries a quarantine flag.
+    subprocess.run(['codesign', '--force', '--deep', '--sign', '-',
+                    '--identifier', 'ro.fxstudio.fxjpeg', str(dist / f'{APP_NAME}.app')],
+                   check=True)
+    subprocess.run(['codesign', '--verify', '--deep', '--strict',
+                    str(dist / f'{APP_NAME}.app')], check=True)
+if sys.platform.startswith('win'):
+    # Ship the installer inside the build so the portable archive is one click.
+    setup = ROOT / 'installers' / 'windows' / 'setup.bat'
+    if setup.is_file():
+        text = re.sub(r'^set "DEFAULT_VERSION=.*"$',
+                      f'set "DEFAULT_VERSION={APP_VERSION}"', setup.read_text(encoding='utf-8'),
+                      count=1, flags=re.M)
+        (dist / APP_NAME / 'setup.bat').write_text(text, encoding='utf-8')
 removed = strip_appledouble(dist)
 print(f'Built for {sys.platform}/{platform.machine()} in {dist}')
 if removed:

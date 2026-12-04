@@ -2,34 +2,34 @@
 
 ![Logo](assets/icon.png)
 
-##LOGO
+## Interface
 
 ![Screenshot](assets/interface.png)
-
-##User interface (UI)
 
 ## English
 
 A desktop application for JPEG optimization and resizing. Processing is local, no account and no upload required.
 
-### Oneline Installation
+### One-line installation
 
 #### macOS
 ```sh
-brew install --cask fxjpeg`   # Or: `python -m pip install -r requirements-dev.txt && python scripts.build.py
+brew install --cask fxjpeg
+# Or build from source:
+python -m pip install -r requirements-dev.txt && python scripts/build.py
 ```
 #### Windows
 ```sh
-python -m venv .venv && .venv\Scripts\activate && pip install -r requirements-dev.txt && python scripts.build.py --jpegtran bin\jpegtran.exe --mozjpeg bin\mozjpegtran.exe
+python -m venv .venv && .venv\Scripts\activate && pip install -r requirements-dev.txt && python scripts/build.py --jpegtran bin\jpegtran.exe --mozjpeg bin\mozjpegtran.exe
 ```
 #### Linux (Ubuntu/Debian)
 ```sh
-sudo add-apt-repository ppa:libjpeg-turbo/ppa -y && sudo apt-get update && sudo apt-get install -y cmake build-essential python3-dev && python -m venv .venv && .venv\bin\activate && pip install -r requirements-dev.txt && cmake -S vendor/mozjpeg-4.1.5 -B vendor/mozjpeg-build -DCMAKE_BUILD_TYPE=Release && cmake --build vendor/mozjpeg-build --config Release --target jpegtran-static --parallel 3 && mkdir -p bin && cp vendor/mozjpeg-build/Release/jpegtran-static bin/mozjpegtran && python -m pip install -e .
+sudo add-apt-repository ppa:libjpeg-turbo/ppa -y && sudo apt-get update && sudo apt-get install -y cmake build-essential python3-dev && python -m venv .venv && source .venv/bin/activate && pip install -r requirements-dev.txt && cmake -S vendor/mozjpeg-4.1.5 -B vendor/mozjpeg-build -DCMAKE_BUILD_TYPE=Release && cmake --build vendor/mozjpeg-build --config Release --target jpegtran-static --parallel 3 && mkdir -p bin && cp vendor/mozjpeg-build/jpegtran-static bin/mozjpegtran && python main.py
 ```
 
 ### Quality Modes
 
-- **Lossless** (default): Compares original with JPEG Standard optimized, JPEG Progressive and MozJPEG Progressive. Each variant is decoded and compared via SHA-256 pixel values, color mode, dimensions and metadata. The smallest verified variant is kept. No intentional metadata is removed.
+- **Lossless** (default): Compares the original with JPEG Standard optimized, JPEG Progressive and MozJPEG Progressive. Each variant is decoded and compared by SHA-256 of the pixels, colour mode, dimensions and metadata. The smallest verified variant is kept. No intended metadata is removed.
 
 - **Visual quality**: Progressive recoding that lowers quality as much as fidelity allows: qualities 70, 74, 78, 82, 86, 90 and 95 are tried in ascending order and the first variant whose difference from the decoded original is at least 40 dB PSNR is kept; if none qualify, the variant with the highest fidelity is kept. Subsampling is taken from the original (4:2:0 stays 4:2:0, 4:4:4 stays 4:4:4). Fine differences may exist; this is not guaranteed lossless compression. EXIF, ICC profile and XMP are preserved; other metadata may be omitted. Orientation EXIF is applied. Resizing changes pixels, preserves proportions and does not enlarge small images. Photos are processed sequentially to limit memory.
 
@@ -59,7 +59,7 @@ For MozJPEG, download the official source `https://github.com/mozilla/mozjpeg/ar
 cmake -S vendor/mozjpeg-4.1.5 -B vendor/mozjpeg-build -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DENABLE_SHARED=OFF -DENABLE_STATIC=ON -DWITH_SIMD=OFF -DWITH_TURBOJPEG=OFF -DPNG_SUPPORTED=OFF -DCMAKE_BUILD_TYPE=Release
 cmake --build vendor/mozjpeg-build --config Release --target jpegtran-static --parallel 3
 mkdir -p bin
-cp vendor/mozjpeg-build/Release/jpegtran-static bin/mozjpegtran
+cp vendor/mozjpeg-build/jpegtran-static bin/mozjpegtran
 ```
 
 On Windows, the resulting executable is `vendor/mozjpeg-build/Release/jpegtran-static.exe`; copy it as `bin/mozjpegtran.exe`.
@@ -81,19 +81,27 @@ Aplicație desktop pentru optimizarea și redimensionarea fotografiilor JPEG. Pr
 ### Instalare pe linie de comandă
 
 #### macOS
-`brew install --cask fxjpeg`   # Or: `python -m pip install -r requirements-dev.txt && python scripts.build.py`
+```sh
+brew install --cask fxjpeg
+# Sau compilare din surse:
+python -m pip install -r requirements-dev.txt && python scripts/build.py
+```
 
 #### Windows
-`python -m venv .venv && .venv\Scripts\activate && pip install -r requirements-dev.txt && python scripts.build.py --jpegtran bin\jpegtran.exe --mozjpeg bin\mozjpegtran.exe`
+```sh
+python -m venv .venv && .venv\Scripts\activate && pip install -r requirements-dev.txt && python scripts/build.py --jpegtran bin\jpegtran.exe --mozjpeg bin\mozjpegtran.exe
+```
 
 #### Linux (Ubuntu/Debian)
-`sudo add-apt-repository ppa:libjpeg-turbo/ppa -y && sudo apt-get update && sudo apt-get install -y cmake build-essential python3-dev && python -m venv .venv && .venv\bin\activate && pip install -r requirements-dev.txt && cmake -S vendor/mozjpeg-4.1.5 -B vendor/mozjpeg-build -DCMAKE_BUILD_TYPE=Release && cmake --build vendor/mozjpeg-build --config Release --target jpegtran-static --parallel 3 && mkdir -p bin && cp vendor/mozjpeg-build/Release/jpegtran-static bin/mozjpegtran && python -m pip install -e .`
+```sh
+sudo add-apt-repository ppa:libjpeg-turbo/ppa -y && sudo apt-get update && sudo apt-get install -y cmake build-essential python3-dev && python -m venv .venv && source .venv/bin/activate && pip install -r requirements-dev.txt && cmake -S vendor/mozjpeg-4.1.5 -B vendor/mozjpeg-build -DCMAKE_BUILD_TYPE=Release && cmake --build vendor/mozjpeg-build --config Release --target jpegtran-static --parallel 3 && mkdir -p bin && cp vendor/mozjpeg-build/jpegtran-static bin/mozjpegtran && python main.py
+```
 
 ### Moduri de calitate
 
-- **Fără pierderi** (implicit): Compară originalul cu JPEG Standard optimizat, JPEG Progressive și MozJPEG Progressive. Fiecare variantă este decodată și comparată prin amprenta SHA-256 a pixelilor, modul de culoare, dimensiunile și metadate. Se ține cea mică variantă verificată. Nicio metadată intencională nu este eliminate.
+- **Fără pierderi** (implicit): Compară originalul cu JPEG Standard optimizat, JPEG Progressive și MozJPEG Progressive. Fiecare variantă este decodată și comparată prin amprenta SHA-256 a pixelilor, modul de culoare, dimensiunile și metadate. Se păstrează cea mai mică variantă verificată. Nicio metadată intencională nu este eliminată.
 
-- **Calitate vizuală**: Recodare progresivă care coboară calitatea cât permite fidelitatea: seincearcă, în ordine crescătoare, calitățile 70, 74, 78, 82, 86, 90 și 95 și se păstrează prima variantă diferența față de originalul decodat este la PSNR de cel puțin 40 dB; dacă niciuna nu atinge pragul, se păstrează varianta cu fidelitate cea mare. Subsunarea culorii este preluată din original (4:2:0 rămâne 4:2:0, 4:4:4 rămâne 4:4:4). Poate exista diferențe fine; nu reprezintă compresie matematic fără pierderi. Păstrează EXIF, profilul ICC și XMP; alte metadate pot fi omise. Orientarea EXIF este aplicată. Redimensionarea schimbă pixelii, păstrează proporțiile și nu mărește imaginile mici. Fotografiile sunt procesate secvențial pentru a limita memoria.
+- **Calitate vizuală**: Recodare progresivă care coboară calitatea cât permite fidelitatea: se încearcă, în ordine crescătoare, calitățile 70, 74, 78, 82, 86, 90 și 95 și se păstrează prima variantă a cărei diferență față de originalul decodat are un PSNR de cel puțin 40 dB; dacă niciuna nu atinge pragul, se păstrează varianta cu fidelitatea cea mai mare. Subeșantionarea culorii este preluată din original (4:2:0 rămâne 4:2:0, 4:4:4 rămâne 4:4:4). Pot exista diferențe fine; nu reprezintă compresie matematic fără pierderi. Păstrează EXIF, profilul ICC și XMP; alte metadate pot fi omise. Orientarea EXIF este aplicată. Redimensionarea schimbă pixelii, păstrează proporțiile și nu mărește imaginile mici. Fotografiile sunt procesate secvențial pentru a limita memoria.
 
 - **Fișier mic**: Aceleași proceduri, cu pragul de fidelitate coborât la 33 dB și calitățile 52, 58, 65, 72, 80, 88 și 95. Rezultatele sunt mult mai mici (de obicei 40–50% la fotografii obișnuite), dar diferențele se pot observa la mărire și pe degradeuri fine. Rămâne o recodare cu pierderi. Păstrează EXIF și profilul ICC. Niciuna dintre moduri nu este o garanție de calitate percepțională.
 
@@ -115,13 +123,13 @@ python -m pytest -q
 python scripts/build.py
 ```
 
-Pentru MozJPEG, descarcă sursa oficială `https://github.com/mozilla/mozjpeg/archive/refs/tags/v4.1.5.tar.gz`, extrage-o în `vendor/mozjpeg-4.1.5`, poi compilează pe sistemul țintă cu CMake și un compilator C:
+Pentru MozJPEG, descarcă sursa oficială `https://github.com/mozilla/mozjpeg/archive/refs/tags/v4.1.5.tar.gz`, extrage-o în `vendor/mozjpeg-4.1.5`, apoi compilează pe sistemul țintă cu CMake și un compilator C:
 
 ```sh
 cmake -S vendor/mozjpeg-4.1.5 -B vendor/mozjpeg-build -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DENABLE_SHARED=OFF -DENABLE_STATIC=ON -DWITH_SIMD=OFF -DWITH_TURBOJPEG=OFF -DPNG_SUPPORTED=OFF -DCMAKE_BUILD_TYPE=Release
 cmake --build vendor/mozjpeg-build --config Release --target jpegtran-static --parallel 3
 mkdir -p bin
-cp vendor/mozjpeg-build/Release/jpegtran-static bin/mozjpegtran
+cp vendor/mozjpeg-build/jpegtran-static bin/mozjpegtran
 ```
 
 Pe Windows, executabilul rezultat este `vendor/mozjpeg-build/Release/jpegtran-static.exe`; copiază-l ca `bin/mozjpegtran.exe`.
@@ -134,4 +142,4 @@ Workflow-ul `.github/workflows/build.yml`, pornit manual sau printr-un tag `v*`,
 
 ### Verificări
 
-Testele acoperă identitatea pixelilor și metadatelor în modul lossless, orientarea/resize, păstrarea originalelor, coliziuni de nume, fișiere corupte, eșec la salvare, scanare și starea interfeței. Datele de probă sunt generate în directeare temporare; fotografiile utilizatorului nu sunt procesate la testare.
+Testele acoperă identitatea pixelilor și metadatelor în modul lossless, orientarea/resize, păstrarea originalelor, coliziuni de nume, fișiere corupte, eșec la salvare, scanare și starea interfeței. Datele de probă sunt generate în directoare temporare; fotografiile utilizatorului nu sunt procesate la testare.

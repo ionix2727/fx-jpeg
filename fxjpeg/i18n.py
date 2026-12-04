@@ -750,7 +750,24 @@ STRINGS = {
         'ro': 'Descărcarea a eșuat: {error}', 'en': 'The download failed: {error}',
         'de': 'Der Download ist fehlgeschlagen: {error}',
         'fr': 'Le téléchargement a échoué : {error}',
-        'es': 'La descarga falló: {error}', 'it': 'Il download non è riuscito: {error}',
+        'es': 'La descarga falló: {error}',
+        'it': 'Il download non è riuscito: {error}',
+    },
+    'update_launch': {
+        'ro': 'Este disponibilă versiunea {version}. O actualizezi acum?',
+        'en': 'Version {version} is available. Update now?',
+        'de': 'Version {version} ist verfügbar. Jetzt aktualisieren?',
+        'fr': 'La version {version} est disponible. Mettre à jour maintenant ?',
+        'es': 'La versión {version} está disponible. ¿Actualizar ahora?',
+        'it': 'La versione {version} è disponibile. Aggiornare ora?',
+    },
+    'update_now': {
+        'ro': 'Actualizează acum', 'en': 'Update now', 'de': 'Jetzt aktualisieren',
+        'fr': 'Mettre à jour', 'es': 'Actualizar ahora', 'it': 'Aggiorna ora',
+    },
+    'update_later': {
+        'ro': 'Mai târziu', 'en': 'Later', 'de': 'Später', 'fr': 'Plus tard',
+        'es': 'Más tarde', 'it': 'Più tardi',
     },
     'update_no_asset': {
         'ro': 'Versiunea {version} nu are un instalator pentru acest sistem.',

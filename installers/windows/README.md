@@ -1,57 +1,31 @@
-# FX JPEG — Windows Installer (1.1.0)
+# FX JPEG — Windows installer (1.1.0)
 
-## One-Step Installer
+## One-step installer
 
-Run `setup.bat` as Administrator — it handles everything in one step:
+Download `FX-JPEG-Windows-x64.zip` from
+[GitHub Releases](https://github.com/ionix2727/fx-jpeg/releases), extract it, and run
+`setup.bat` as Administrator. It handles everything in one step:
 
-1. **Checks latest version** from GitHub (https://github.com/ionix2727/fx-jpeg)
-2. **Installs Python dependencies** (PySide6, Pillow)
-3. **Builds/install** the application
-4. **Creates** Start Menu + Desktop shortcuts
-5. **Registers** in Add/Remove Programs for easy uninstall
+1. **Copies** the bundled application to `C:\Program Files\FX JPEG\`
+2. **Creates** Start Menu and Desktop shortcuts for all users
+3. **Registers** it in Add/Remove Programs with a working uninstaller
+4. **Mentions** a newer release if one exists on GitHub (it still installs the bundled version)
+
+No Python installation is required: the archive contains the frozen application.
 
 ### How to use
 
-1. **Extract** this folder (or clone the repo)
+1. **Extract** the archive (right-click → Extract All)
 2. **Right-click** `setup.bat` → **Run as administrator**
-3. **Wait** for the version check and installation to complete
-4. **Launch** — Start Menu → FX JPEG, or Desktop shortcut
+3. **Wait** for the copy and registration to finish
+4. **Launch** — Start Menu → FX JPEG, or the Desktop shortcut
 
-### What it does
+### Uninstalling
 
-- Fetches the latest release version from GitHub API
-- Installs required Python packages (PySide6, Pillow)
-- Copies the application to `C:\Program Files\FX JPEG\`
-- Creates shortcuts in Start Menu and on Desktop
-- Registers the application for easy uninstall
+Settings → Apps → **FX JPEG** → Uninstall. The uninstaller removes the application
+folder, both shortcuts and the Add/Remove Programs entry.
 
-### Uninstall
-- Settings → Apps → FX JPEG → Uninstall, or
-- Run: `rmdir /s /q "C:\Program Files\FX JPEG"`
+### Notes
 
----
-
-## Manual / Portable Installation
-
-If you don't want an installer at all:
-
-1. **Build** the app: `python scripts\build.py`
-2. **Copy** `dist\FX JPEG\` to any folder (e.g., `C:\FXJPEG\`)
-3. **Run** `C:\FXJPEG\FX JPEG.exe`
-4. **First launch** — Windows SmartScreen may warn; click **More info** → **Run anyway**
-
-## Running the Application
-
-- FX JPEG runs on **Windows x64** (64-bit Intel/AMD processors) and ARM64.
-- All processing happens locally — no account, no upload, no telemetry.
-- The app compares JPEG variants, decodes each one, and keeps the smallest result
-  that still matches the original pixels visually.
-
-## Notes
-
-- No .NET Framework or Visual C++ redistributable is required — the app is standalone
-  from PyInstaller bundling.
-- Windows SmartScreen may show a warning on first run; this is normal for locally-signed
-  executables and can be dismissed.
-- The script fetches the latest version from GitHub automatically, so you always get
-  the most recent release.
+- Requires Windows 10 or newer, x64.
+- Everything runs locally: no account, no upload, no telemetry.

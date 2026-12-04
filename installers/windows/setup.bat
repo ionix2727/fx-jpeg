@@ -1,11 +1,13 @@
 @echo off
 setlocal enabledelayedexpansion
 
-:: FX JPEG - One-Step Windows Installer (checks latest version, installs deps, installs app)
-:: Run this script as Administrator.
+:: FX JPEG - One-Step Windows Installer (copies the bundled app and registers it)
+:: Run this script as Administrator. DEFAULT_VERSION is stamped by scripts/build.py.
 
 set "APP_NAME=FX JPEG"
 set "APP_PUBLISHER=FxStudio.ro"
+set "DEFAULT_VERSION=1.1.0"
+set "REPO=ionix2727/fx-jpeg"
 
 echo ============================================
 echo  FX JPEG - One-Step Windows Installer
@@ -20,70 +22,75 @@ if %errorlevel% neq 0 (
     exit /b
 )
 
-:: Determine architecture
-set "ARCH=x64"
-if "%PROCESSOR_ARCHITECTURE%" == "ARM64" set "ARCH=ARM64"
-
-:: Fetch latest version from GitHub API
-echo Fetching latest version from GitHub...
-for /f "tokens=*" %%v in ('curl -s https://api.github.com/repos/ionix2727/fx-jpeg/releases/latest 2^| find "tag_name"') do (
-    set "LATEST_TAG=%%v"
-)
-set "LATEST_TAG=%LATEST_TAG:tag_name=%
-set "LATEST_TAG=%LATEST_TAG:\"}
-if not defined LATEST_TAG (
-    echo WARNING: Could not fetch latest version, using version 1.1.0
-    set "LATEST_VERSION=1.1.0"
-) else (
-    set "LATEST_VERSION=!LATEST_TAG:V=!"
-)
-
-:: Default version if fetch fails
-if not defined LATEST_VERSION set "LATEST_VERSION=1.1.0"
-
-echo Latest version detected: %LATEST_VERSION%
-
-:: Install Python and dependencies
-echo Installing Python dependencies...
-python -m pip install --upgrade pip 2>nul
-python -m pip install PySide6==6.10.2 Pillow==12.1.1 2>nul
-if !errorlevel! neq 0 (
-    echo WARNING: pip install may have issues, continuing anyway...
-)
-
-:: Build or download the application
-echo Setting up application directory...
-set "INSTALL_DIR=%ProgramFiles%\%APP_NAME%"
+:: Only announce a newer release: this script always installs the version bundled with it.
+echo Checking the latest release on GitHub...
+set "LATEST_VERSION="
+for /f "usebackq delims=" %%v in (`powershell -NoProfile -Command "try { (Invoke-RestMethod -Uri 'https://api.github.com/repos/%REPO%/releases/latest').tag_name.TrimStart('v') } catch { }" 2^>nul`) do set "LATEST_VERSION=%%v"
 
 :: Create install directory
+set "INSTALL_DIR=%ProgramFiles%\%APP_NAME%"
 if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
-
-:: Copy application files from current build if available
-if exist "%~dp0dist\%APP_NAME%\*" (
-    echo Copying from local build...
-    xcopy /E /Y /Q "%~dp0dist\%APP_NAME%\*" "%INSTALL_DIR%\" >nul
-) else (
-    echo No local build found, will install via pip...
-    python -m pip install --pre fx-jpeg 2>nul
+if not exist "%INSTALL_DIR%" (
+    echo ERROR: Could not create "%INSTALL_DIR%".
+    pause
+    exit /b 1
 )
 
-:: Create Start Menu shortcut
-echo Creating Start Menu shortcut...
+:: Find the bundled application: next to this script (portable archive) or in dist/.
+set "SOURCE_DIR="
+if exist "%~dp0%APP_NAME%.exe" set "SOURCE_DIR=%~dp0"
+if not defined SOURCE_DIR if exist "%~dp0dist\%APP_NAME%\%APP_NAME%.exe" set "SOURCE_DIR=%~dp0dist\%APP_NAME%\"
+if not defined SOURCE_DIR if exist "%~dp0..\..\dist\%APP_NAME%\%APP_NAME%.exe" set "SOURCE_DIR=%~dp0..\..\dist\%APP_NAME%\"
+
+if not defined SOURCE_DIR (
+    echo ERROR: Application files were not found next to this script.
+    echo Build the app first with: python scripts\build.py
+    pause
+    exit /b 1
+)
+
+echo Copying application from "!SOURCE_DIR!"...
+xcopy /E /Y /Q "!SOURCE_DIR!*" "%INSTALL_DIR%" >nul
+if errorlevel 1 (
+    echo ERROR: Could not copy the application files to "%INSTALL_DIR%".
+    pause
+    exit /b 1
+)
+
+:: Shortcuts for every user, matching the elevated installation.
 set "STARTMENU=%ProgramData%\Microsoft\Windows\Start Menu\Programs\%APP_NAME%"
 if not exist "%STARTMENU%" mkdir "%STARTMENU%"
-powershell -Command "$ws = New-Object -ComObject WScript.Shell; $sc = $ws.CreateShortcut('%STARTMENU%\%APP_NAME%.lnk'); $sc.TargetPath = '%INSTALL_DIR%\%APP_NAME%.exe'; $sc.WorkingDirectory = '%INSTALL_DIR%'; $sc.Save()"
+set "DESKTOP=%PUBLIC%\Desktop"
 
-:: Create Desktop shortcut
-echo Creating Desktop shortcut...
-powershell -Command "$ws = New-Object -ComObject WScript.Shell; $sc = $ws.CreateShortcut('%USERPROFILE%\Desktop\%APP_NAME%.lnk'); $sc.TargetPath = '%INSTALL_DIR%\%APP_NAME%.exe'; $sc.WorkingDirectory = '%INSTALL_DIR%'; $sc.Save()"
+echo Creating shortcuts...
+powershell -NoProfile -Command "$ws = New-Object -ComObject WScript.Shell; $sc = $ws.CreateShortcut('%STARTMENU%\%APP_NAME%.lnk'); $sc.TargetPath = '%INSTALL_DIR%\%APP_NAME%.exe'; $sc.WorkingDirectory = '%INSTALL_DIR%'; $sc.IconLocation = '%INSTALL_DIR%\%APP_NAME%.exe,0'; $sc.Save()"
+if errorlevel 1 echo WARNING: Could not create the Start Menu shortcut.
+powershell -NoProfile -Command "$ws = New-Object -ComObject WScript.Shell; $sc = $ws.CreateShortcut('%DESKTOP%\%APP_NAME%.lnk'); $sc.TargetPath = '%INSTALL_DIR%\%APP_NAME%.exe'; $sc.WorkingDirectory = '%INSTALL_DIR%'; $sc.IconLocation = '%INSTALL_DIR%\%APP_NAME%.exe,0'; $sc.Save()"
+if errorlevel 1 echo WARNING: Could not create the Desktop shortcut.
+
+:: A real uninstaller: deleting the folder alone used to leave the shortcuts and
+:: the Add/Remove Programs entry behind, pointing at nothing.
+set "UNINSTALL_KEY=HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\%APP_NAME%"
+set "UNINSTALLER=%INSTALL_DIR%\uninstall.bat"
+echo Writing uninstaller...
+> "%UNINSTALLER%" echo @echo off
+>>"%UNINSTALLER%" echo del "%STARTMENU%\%APP_NAME%.lnk" ^>nul 2^>^&1
+>>"%UNINSTALLER%" echo rmdir "%STARTMENU%" ^>nul 2^>^&1
+>>"%UNINSTALLER%" echo del "%DESKTOP%\%APP_NAME%.lnk" ^>nul 2^>^&1
+>>"%UNINSTALLER%" echo reg delete "%UNINSTALL_KEY%" /f ^>nul 2^>^&1
+>>"%UNINSTALLER%" echo start "" /min powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep 1; Remove-Item -LiteralPath '%INSTALL_DIR%' -Recurse -Force"
+>>"%UNINSTALLER%" echo exit /b 0
 
 :: Register in Add/Remove Programs
 echo Registering in Add/Remove Programs...
-reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\%APP_NAME%" /v "DisplayName" /t REG_SZ /d "%APP_NAME%" /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\%APP_NAME%" /v "DisplayVersion" /t REG_SZ /d "%LATEST_VERSION%" /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\%APP_NAME%" /v "Publisher" /t REG_SZ /d "%APP_PUBLISHER%" /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\%APP_NAME%" /v "InstallLocation" /t REG_SZ /d "%INSTALL_DIR%" /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\%APP_NAME%" /v "UninstallString" /t REG_SZ /d "rmdir /s /q \"%INSTALL_DIR%\"" /f >nul 2>&1
+reg add "%UNINSTALL_KEY%" /v "DisplayName" /t REG_SZ /d "%APP_NAME%" /f >nul 2>&1
+reg add "%UNINSTALL_KEY%" /v "DisplayVersion" /t REG_SZ /d "%DEFAULT_VERSION%" /f >nul 2>&1
+reg add "%UNINSTALL_KEY%" /v "Publisher" /t REG_SZ /d "%APP_PUBLISHER%" /f >nul 2>&1
+reg add "%UNINSTALL_KEY%" /v "InstallLocation" /t REG_SZ /d "%INSTALL_DIR%" /f >nul 2>&1
+reg add "%UNINSTALL_KEY%" /v "DisplayIcon" /t REG_SZ /d "%INSTALL_DIR%\%APP_NAME%.exe,0" /f >nul 2>&1
+reg add "%UNINSTALL_KEY%" /v "UninstallString" /t REG_SZ /d "\"%UNINSTALLER%\"" /f >nul 2>&1
+reg add "%UNINSTALL_KEY%" /v "NoModify" /t REG_DWORD /d 1 /f >nul 2>&1
+reg add "%UNINSTALL_KEY%" /v "NoRepair" /t REG_DWORD /d 1 /f >nul 2>&1
 
 echo.
 echo ============================================
@@ -91,15 +98,19 @@ echo  Installation Complete!
 echo ============================================
 echo.
 echo Application installed to: %INSTALL_DIR%
-echo Version: %LATEST_VERSION%
+echo Version: %DEFAULT_VERSION%
 echo.
 echo Shortcuts created:
 echo   - Start Menu: FX JPEG (FX JPEG folder)
 echo   - Desktop: FX JPEG.lnk
 echo.
 echo To uninstall:
-echo   - Settings → Apps → FX JPEG → Uninstall, or
-echo   - Run: rmdir /s /q "C:\Program Files\FX JPEG"
+echo   - Settings -^> Apps -^> FX JPEG -^> Uninstall
 echo.
-echo Launch FX JPEG from Start Menu or Desktop shortcut.
+if defined LATEST_VERSION if not "%LATEST_VERSION%"=="%DEFAULT_VERSION%" (
+    echo A newer release is available: v%LATEST_VERSION%
+    echo Download it from https://github.com/%REPO%/releases
+    echo.
+)
+echo Launch FX JPEG from the Start Menu or the Desktop shortcut.
 pause

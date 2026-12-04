@@ -1,6 +1,9 @@
 import io
 import json
+import os
+os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 import pytest
+from PySide6.QtWidgets import QApplication
 
 from fxjpeg import updater
 
@@ -113,6 +116,20 @@ def test_download_without_an_installer_is_an_error(tmp_path):
         updater.download(release, tmp_path)
 
 
+def test_cancelled_download_leaves_no_partial_file(tmp_path):
+    body = b'x' * 500_000
+    release = updater.Release(version='1.2.0', tag='v1.2.0', notes='', page='',
+                              asset_url='https://example.test/FX.dmg',
+                              asset_name='FX.dmg', asset_size=len(body))
+
+    def opener(request, timeout=None):
+        return Response(body, {'Content-Length': str(len(body))})
+
+    with pytest.raises(updater.UpdateError):
+        updater.download(release, tmp_path, opener=opener, cancelled=lambda: True)
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_every_string_exists_in_all_six_languages():
     from fxjpeg.i18n import LANGUAGES, STRINGS
     codes = [code for code, _ in LANGUAGES]
@@ -128,3 +145,44 @@ def test_update_menu_action_sits_in_help():
     window = Window()
     assert window.check_updates_action in window.help_menu.actions()
     window.close()
+
+
+def test_window_construction_never_touches_the_network(monkeypatch):
+    '''The launch check runs from main(), not while the window is built.'''
+    import fxjpeg.app as app_module
+    app = QApplication.instance() or QApplication([])
+
+    def no_network(*args, **kwargs):
+        raise AssertionError('Window() must not perform a network request')
+
+    monkeypatch.setattr(app_module.updater, 'fetch_latest', no_network)
+    window = app_module.Window()
+    assert window.update_check is None
+    window.close()
+
+
+def test_launch_prompt_ignores_an_older_release(monkeypatch):
+    import fxjpeg.app as app_module
+    app = QApplication.instance() or QApplication([])
+    window = app_module.Window()
+
+    class NoDialog:
+        def __init__(self, *args, **kwargs):
+            raise AssertionError('an older release must not prompt')
+
+    monkeypatch.setattr(app_module, 'QMessageBox', NoDialog)
+    window.update_found_on_launch(
+        app_module.updater.Release(version='0.0.1', tag='v0.0.1', notes='', page=''))
+    window.close()
+
+
+def test_update_dialog_downloads_only_when_asked():
+    import fxjpeg.app as app_module
+    app = QApplication.instance() or QApplication([])
+    release = app_module.updater.Release(
+        version='9.9.9', tag='v9.9.9', notes='', page='',
+        asset_url='https://example.test/FX.dmg', asset_name='FX.dmg', asset_size=1)
+    dialog = app_module.UpdateDialog(release)
+    assert dialog.worker is None, 'opening the dialog must not start a download'
+    dialog.close()
+

@@ -6,7 +6,6 @@ whole module is testable without a network or a Qt event loop.
 from dataclasses import dataclass
 import hashlib
 import json
-import platform
 import re
 import sys
 import tarfile
@@ -172,6 +171,10 @@ def download(release, folder, opener=urllib.request.urlopen, progress=None, canc
     except (urllib.error.URLError, OSError) as error:
         path.unlink(missing_ok=True)
         raise UpdateError(str(error)) from error
+    except BaseException:
+        # Cancellation or an unexpected transport error: never leave a partial file.
+        path.unlink(missing_ok=True)
+        raise
 
     # SHA256 verification (opt-in via release notes).
     wanted = expected_sha256(release.notes)

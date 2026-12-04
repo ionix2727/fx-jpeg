@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Optional
 import os
 import hashlib
 import shutil
@@ -33,8 +34,8 @@ VISUAL_PRESETS = {'visual': (VISUAL_PSNR_FLOOR, VISUAL_QUALITIES),
 class Options:
     replace: bool = False
     mode: str = 'lossless'
-    max_edge: int | None = None
-    copy_folder: str | None = None
+    max_edge: Optional[int] = None
+    copy_folder: Optional[str] = None
 
     def validate(self):
         if self.mode not in {'lossless', 'visual', 'compact'}:
@@ -48,15 +49,15 @@ class Options:
 @dataclass
 class Result:
     source: Path
-    output: Path | None
+    output: Optional[Path]
     before: int
     after: int
     status: str
     error: str = ''
     # Replace mode: the saved original, the published file's identity and the
     # digest of the original, so undo_batch can prove it puts back the right bytes.
-    backup: Path | None = None
-    stamp: tuple | None = None
+    backup: Optional[Path] = None
+    stamp: Optional[tuple] = None
     original_hash: str = ''
 
 
@@ -407,7 +408,7 @@ def process(source, options, progress=None, cancelled=None):
                     with target.open('xb'):
                         pass
                 except FileExistsError:
-                    raise RuntimeError('Fișierul există deja în folderul destinație. Alege alt folder.')
+                    raise RuntimeError('Fișierul există deja în folderul destinație. Alege alt folder.') from None
                 try:
                     shutil.copy2(temp, target)
                 except Exception:
