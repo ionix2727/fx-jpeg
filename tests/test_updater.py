@@ -2,6 +2,8 @@ import hashlib
 import io
 import json
 import os
+import sys
+from pathlib import Path
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 import pytest
 from PySide6.QtWidgets import QApplication
@@ -278,3 +280,11 @@ def test_asset_choice_falls_back_to_the_file_type():
     assert updater.asset_choice(assets, 'windows')['name'] == 'installer.zip'
     assert updater.asset_choice(assets, 'macos')['name'] == 'installer.zip'
     assert updater.asset_choice([{'name': 'notes.txt'}], 'linux') is None
+
+
+@pytest.mark.skipif(sys.platform != 'darwin', reason='only macOS lacks a system CA file')
+def test_macos_uses_the_bundled_ca_store():
+    # A python.org interpreter, and therefore a PyInstaller bundle, has empty
+    # default verify paths on macOS; without this every HTTPS request fails.
+    ca_file = os.environ.get('SSL_CERT_FILE', '')
+    assert ca_file and Path(ca_file).is_file()

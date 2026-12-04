@@ -49,6 +49,8 @@ command = [sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean', '--win
            '--name', APP_NAME, '--add-binary', f'{Path(args.jpegtran).resolve()}{separator}bin',
            '--add-binary', f'{Path(args.mozjpeg).resolve()}{separator}bin',
            '--add-data', f'assets{separator}assets', '--add-data', f'NOTICE.md{separator}.',
+           # macOS has no CA file for OpenSSL, so the app carries its own store.
+           '--collect-data', 'certifi',
            '--exclude-module', 'PySide6.QtWebEngineCore', '--exclude-module', 'PySide6.QtQml',
            '--exclude-module', 'PySide6.QtQuick', '--exclude-module', 'PySide6.QtOpenGL',
            '--icon', 'assets/icon.icns' if sys.platform == 'darwin' else 'assets/icon.ico', 'main.py']

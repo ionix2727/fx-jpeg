@@ -6,6 +6,7 @@ whole module is testable without a network or a Qt event loop.
 from dataclasses import dataclass
 import hashlib
 import json
+import os
 import re
 import sys
 import tarfile
@@ -17,6 +18,18 @@ import zipfile
 from pathlib import Path
 
 from . import APP_VERSION, REPO
+
+# macOS ships no CA file for OpenSSL: a python.org interpreter (and therefore a
+# PyInstaller bundle) has empty default verify paths, so every HTTPS request
+# fails with CERTIFICATE_VERIFY_FAILED. Point OpenSSL at the bundled store.
+# Windows and Linux already have one, and there the environment is left alone.
+if sys.platform == 'darwin':
+    try:
+        import certifi
+    except ImportError:  # pragma: no cover - certifi is a dependency
+        pass
+    else:
+        os.environ.setdefault('SSL_CERT_FILE', certifi.where())
 
 API_URL = 'https://api.github.com/repos/{repo}/releases/latest'
 TIMEOUT = 8
