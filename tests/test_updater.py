@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 import os
@@ -186,3 +187,71 @@ def test_update_dialog_downloads_only_when_asked():
     assert dialog.worker is None, 'opening the dialog must not start a download'
     dialog.close()
 
+
+
+def test_parse_sums_accepts_both_sha256sum_formats():
+    text = ('a' * 64 + '  FX-JPEG-1.2.0-macOS-arm64.dmg\n'
+            + 'b' * 64 + ' *FX-JPEG-1.2.0-Linux-x64.deb\n'
+            + 'not a checksum line\n')
+    sums = updater.parse_sums(text)
+    assert sums == {'FX-JPEG-1.2.0-macOS-arm64.dmg': 'a' * 64,
+                    'FX-JPEG-1.2.0-Linux-x64.deb': 'b' * 64}
+
+
+def test_fetch_latest_picks_the_published_checksums():
+    payload = {'tag_name': 'v1.2.0', 'html_url': '', 'body': '', 'assets': [
+        {'name': 'FX-JPEG-1.2.0-macOS-arm64.dmg', 'size': 90,
+         'browser_download_url': 'https://example.test/mac.dmg'},
+        {'name': 'SHA256SUMS', 'size': 120,
+         'browser_download_url': 'https://example.test/SHA256SUMS'}]}
+    release = updater.fetch_latest(
+        opener=lambda request, timeout=None: Response(json.dumps(payload).encode(), {}), key='macos')
+    assert release.asset_name == 'FX-JPEG-1.2.0-macOS-arm64.dmg'
+    assert release.sums_url == 'https://example.test/SHA256SUMS'
+
+
+def _sums_opener(body, sums):
+    def opener(request, timeout=None):
+        if request.full_url.endswith('SHA256SUMS'):
+            return Response(sums.encode(), {})
+        return Response(body, {'Content-Length': str(len(body))})
+    return opener
+
+
+def _sums_release(body, name='FX.dmg'):
+    return updater.Release(version='1.2.0', tag='v1.2.0', notes='', page='',
+                           asset_url='https://example.test/' + name, asset_name=name,
+                           asset_size=len(body), sums_url='https://example.test/SHA256SUMS')
+
+
+def test_download_accepts_the_published_hash(tmp_path):
+    body = b'installer' * 1000
+    sums = hashlib.sha256(body).hexdigest() + '  FX.dmg\n'
+    path = updater.download(_sums_release(body), tmp_path, opener=_sums_opener(body, sums))
+    assert path.read_bytes() == body
+
+
+def test_download_rejects_a_wrong_hash_and_keeps_nothing(tmp_path):
+    body = b'installer' * 1000
+    sums = '0' * 64 + '  FX.dmg\n'
+    with pytest.raises(updater.UpdateError):
+        updater.download(_sums_release(body), tmp_path, opener=_sums_opener(body, sums))
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_download_rejects_an_installer_missing_from_the_sums(tmp_path):
+    body = b'installer' * 1000
+    sums = hashlib.sha256(body).hexdigest() + '  other.dmg\n'
+    with pytest.raises(updater.UpdateError):
+        updater.download(_sums_release(body), tmp_path, opener=_sums_opener(body, sums))
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_download_without_a_sums_asset_still_works(tmp_path):
+    body = b'installer' * 100
+    release = updater.Release(version='1.2.0', tag='v1.2.0', notes='', page='',
+                              asset_url='https://example.test/FX.dmg', asset_name='FX.dmg',
+                              asset_size=len(body))
+    path = updater.download(release, tmp_path,
+                            opener=lambda request, timeout=None: Response(body, {}))
+    assert path.read_bytes() == body

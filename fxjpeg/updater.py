@@ -21,6 +21,7 @@ from . import APP_VERSION, REPO
 API_URL = 'https://api.github.com/repos/{repo}/releases/latest'
 TIMEOUT = 8
 CHUNK = 256 * 1024
+SUMS_NAME = 'SHA256SUMS'
 # Per platform, in order of preference: the native installer first, then a
 # portable archive the user can unpack by hand.
 SUFFIXES = {'macos': ('.dmg', '.zip'),
@@ -41,6 +42,7 @@ class Release:
     asset_url: str = ''
     asset_name: str = ''
     asset_size: int = 0
+    sums_url: str = ''
 
     @property
     def has_asset(self):
@@ -96,13 +98,16 @@ def fetch_latest(repo=REPO, opener=urllib.request.urlopen, key=None):
     version = parse_version(tag or payload.get('name') or '')
     if not version:
         raise UpdateError('the release has no version')
-    chosen = asset_choice(payload.get('assets') or [], key)
+    assets = payload.get('assets') or []
+    chosen = asset_choice(assets, key)
+    sums = next((asset for asset in assets if (asset.get('name') or '') == SUMS_NAME), None)
     return Release(version='.'.join(str(part) for part in version), tag=tag,
                    notes=(payload.get('body') or '').strip(),
                    page=str(payload.get('html_url') or ''),
                    asset_url=str((chosen or {}).get('browser_download_url') or ''),
                    asset_name=str((chosen or {}).get('name') or ''),
-                   asset_size=int((chosen or {}).get('size') or 0))
+                   asset_size=int((chosen or {}).get('size') or 0),
+                   sums_url=str((sums or {}).get('browser_download_url') or ''))
 
 
 def downloads_folder():
@@ -122,10 +127,31 @@ def target_path(release, folder):
     return candidate
 
 
-def expected_sha256(notes):
-    '''The SHA256 hash from release notes, or None when none is given.'''
-    match = re.search(r'SHA256:\s*([0-9a-fA-F]{64})', notes or '')
-    return match.group(1).lower() if match else None
+def parse_sums(text):
+    '''{file name: sha256} from a SHA256SUMS file (binary or text mode).'''
+    hashes = {}
+    for line in (text or '').splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and re.fullmatch(r'[0-9a-fA-F]{64}', parts[0]):
+            hashes[Path(parts[-1].lstrip('*')).name] = parts[0].lower()
+    return hashes
+
+
+def _published_hash(release, opener):
+    '''The hash the release publishes for this installer, or None without sums.'''
+    if not release.sums_url:
+        return None
+    request = urllib.request.Request(release.sums_url, headers={'User-Agent': 'FX-JPEG'})
+    try:
+        with opener(request, timeout=TIMEOUT) as response:
+            sums = parse_sums(response.read().decode('utf-8', 'replace'))
+    except (urllib.error.URLError, OSError, ValueError) as error:
+        raise UpdateError('cannot read ' + SUMS_NAME + ': ' + str(error)) from error
+    name = Path(release.asset_name).name
+    if name not in sums:
+        # A release that publishes checksums must list every installer it offers.
+        raise UpdateError(name + ' is missing from ' + SUMS_NAME)
+    return sums[name]
 
 
 def _sha256_file(path):
@@ -138,7 +164,7 @@ def _sha256_file(path):
 
 
 def download(release, folder, opener=urllib.request.urlopen, progress=None, cancelled=None):
-    '''Save the release installer into folder, verify SHA256 if given, return path.'''
+    '''Save the release installer into folder, verify it against SHA256SUMS, return path.'''
     if not release.has_asset:
         raise UpdateError('no installer for this system')
     folder = Path(folder)
@@ -176,13 +202,14 @@ def download(release, folder, opener=urllib.request.urlopen, progress=None, canc
         path.unlink(missing_ok=True)
         raise
 
-    # SHA256 verification (opt-in via release notes).
-    wanted = expected_sha256(release.notes)
-    if wanted is not None:
-        actual = _sha256_file(path)
-        if actual != wanted:
-            path.unlink(missing_ok=True)
+    # Verification uses the SHA256SUMS asset, so every platform has its own hash.
+    try:
+        wanted = _published_hash(release, opener)
+        if wanted is not None and _sha256_file(path) != wanted:
             raise UpdateError('SHA256 mismatch: the download may be corrupted')
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
 
     return path
 

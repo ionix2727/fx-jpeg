@@ -125,11 +125,13 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
+      - name: Write SHA256SUMS
+        run: |
+          cd artifacts
+          sha256sum FX-JPEG-* > SHA256SUMS
+          cat SHA256SUMS
       - uses: softprops/action-gh-release@v2
         with:
           files: |
-            artifacts/FX-JPEG-macOS.zip
-            artifacts/FX-JPEG-*.dmg
-            artifacts/FX-JPEG-Windows-x64.zip
-            artifacts/FX-JPEG-*-Linux-x64.deb
-            artifacts/FX-JPEG-*-Linux-x64.tar.gz
+            artifacts/FX-JPEG-*
+            artifacts/SHA256SUMS
