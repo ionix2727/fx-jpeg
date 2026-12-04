@@ -1,7 +1,7 @@
 # FX JPEG — macOS installer (1.1.0)
 
 Download the disk image from [GitHub Releases](https://github.com/ionix2727/fx-jpeg/releases)
-(`FX-JPEG-<version>-macOS-arm64.dmg`). The copy in this folder is the 1.1.0 build.
+(`FX-JPEG-<version>-macOS-arm64.dmg`). It is built by the `Desktop builds` workflow.
 
 ## Disk image (DMG) installation
 
