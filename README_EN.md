@@ -2,6 +2,36 @@
 
 A desktop application for JPEG optimization and resizing. Processing is local, no account and no upload required.
 
+## Oneline installation
+
+### macOS
+\`\`\`sh
+brew install --cask fxjpeg   # Or: python -m pip install -r requirements-dev.txt && python scripts/build.py
+\`\`\`
+
+### Windows
+\`\`\`sh
+# Install dependencies then build
+python -m venv .venv && .venv\Scripts\activate
+pip install -r requirements-dev.txt
+python scripts/build.py --jpegtran bin\jpegtran.exe --mozjpeg bin\mozjpegtran.exe
+\`\`\`
+
+### Linux (Ubuntu/Debian)
+\`\`\`sh
+sudo add-apt-repository ppa:libjpeg-turbo/ppa -y
+sudo apt-get update
+sudo apt-get install -y cmake build-essential python3-dev
+python -m venv .venv && .venv\bin\activate
+pip install -r requirements-dev.txt
+# Build MozJPEG
+cmake -S vendor/mozjpeg-4.1.5 -B vendor/mozjpeg-build -DCMAKE_BUILD_TYPE=Release
+cmake --build vendor/mozjpeg-build --config Release --target jpegtran-static --parallel 3
+mkdir -p bin && cp vendor/mozjpeg-build/Release/jpegtran-static bin/mozjpegtran
+# Install FX JPEG
+python -m pip install -e .
+\`\`\`
+
 ## Usage
 
 1. Open **FX JPEG** and select a folder or photos. You can drag files/folders into the window.
@@ -50,36 +80,6 @@ cp vendor/mozjpeg-build/Release/jpegtran-static bin/mozjpegtran
 On Windows, the resulting executable is `vendor/mozjpeg-build/Release/jpegtran-static.exe`; copy it as `bin/mozjpegtran.exe`.
 
 On Windows, activate the environment with `.venv\Scripts\activate`, use `python` and put `jpegtran.exe` and `mozjpegtran.exe` in `bin/`, or point them with `python scripts/build.py --jpegtran C:\path\jpegtran.exe --mozjpeg C:\path\mozjpegtran.exe`. The engine can be compiled statically from libjpeg-turbo per the included workflow. It does not depend on Homebrew on the recipient computer if you use the compiled application.
-
-## Oneline installation
-
-### macOS
-\`\`\`sh
-brew install --cask fxjpeg   # Or: python -m pip install -r requirements-dev.txt && python scripts/build.py
-\`\`\`
-
-### Windows
-\`\`\`sh
-# Install dependencies then build
-python -m venv .venv && .venv\Scripts\activate
-pip install -r requirements-dev.txt
-python scripts/build.py --jpegtran bin\jpegtran.exe --mozjpeg bin\mozjpegtran.exe
-\`\`\`
-
-### Linux (Ubuntu/Debian)
-\`\`\`sh
-sudo add-apt-repository ppa:libjpeg-turbo/ppa -y
-sudo apt-get update
-sudo apt-get install -y cmake build-essential python3-dev
-python -m venv .venv && .venv\bin\activate
-pip install -r requirements-dev.txt
-# Build MozJPEG
-cmake -S vendor/mozjpeg-4.1.5 -B vendor/mozjpeg-build -DCMAKE_BUILD_TYPE=Release
-cmake --build vendor/mozjpeg-build --config Release --target jpegtran-static --parallel 3
-mkdir -p bin && cp vendor/mozjpeg-build/Release/jpegtran-static bin/mozjpegtran
-# Install FX JPEG
-python -m pip install -e .
-\`\`\`
 
 ## Packaging
 

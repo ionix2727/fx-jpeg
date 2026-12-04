@@ -172,15 +172,14 @@ def test_help_menu_opens_the_guide_and_names_the_version():
     window = Window()
     assert window.help_menu.title() == 'Ajutor'
     assert [action.text() for action in window.help_menu.actions()] == [
-        'Ghid de utilizare', 'Despre FX JPEG', 'Pagina de descărcare']
+        'Ghid de utilizare', 'Despre FX JPEG', 'Verifică actualizările', 'Pagina de versiuni']
     dialog = app_module.HelpDialog(window)
     texts = [label.text() for label in dialog.findChildren(app_module.QLabel)]
     assert 'Ghid de utilizare' in texts
     assert any('Adaugă fotografii sau un folder' in text for text in texts)
     assert any(app_module.APP_VERSION in text for text in texts)
-    assert any('fxstudio.ro' in text for text in texts)
     tips = [button.toolTip() for button in dialog.findChildren(app_module.QPushButton)]
-    assert any(app_module.WEBSITE_URL in tip for tip in tips)
+    assert any('github.com' in tip for tip in tips)
     dialog.close()
     window.choose_language('en')
     assert window.help_menu.title() == 'Help'

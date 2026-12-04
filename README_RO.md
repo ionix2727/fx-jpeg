@@ -2,6 +2,17 @@
 
 Aplicație desktop pentru optimizarea și redimensionarea fotografiilor JPEG. Procesarea este locală, fără cont și fără upload.
 
+## Instalare pe linie de comandă
+
+### macOS
+`brew install --cask fxjpeg`   # Or: `python -m pip install -r requirements-dev.txt && python scripts.build.py`
+
+### Windows
+`python -m venv .venv && .venv\Scripts\activate && pip install -r requirements-dev.txt && python scripts.build.py --jpegtran bin\jpegtran.exe --mozjpeg bin\mozjpegtran.exe`
+
+### Linux (Ubuntu/Debian)
+`sudo add-apt-repository ppa:libjpeg-turbo/ppa -y && sudo apt-get update && sudo apt-get install -y cmake build-essential python3-dev && python -m venv .venv && .venv\bin\activate && pip install -r requirements-dev.txt && cmake -S vendor/mozjpeg-4.1.5 -B vendor/mozjpeg-build -DCMAKE_BUILD_TYPE=Release && cmake --build vendor/mozjpeg-build --config Release --target jpegtran-static --parallel 3 && mkdir -p bin && cp vendor/mozjpeg-build/Release/jpegtran-static bin/mozjpegtran && python -m pip install -e .`
+
 ## Utilizare
 
 1. Deschide **FX JPEG** și alege un folder sau fotografii. Poți trage fișiere/foldere în fereastră.
@@ -50,17 +61,6 @@ cp vendor/mozjpeg-build/Release/jpegtran-static bin/mozjpegtran
 Pe Windows, executabilul rezultat este `vendor/mozjpeg-build/Release/jpegtran-static.exe`; copiază-l ca `bin/mozjpegtran.exe`.
 
 Pe Windows, activează mediul cu `.venv\Scripts\activate`, folosește `python` și pune `jpegtran.exe` și `mozjpegtran.exe` în `bin/`, sau indică-le prin `python scripts/build.py --jpegtran C:\cale\jpegtran.exe --mozjpeg C:\cale\mozjpegtran.exe`. Motorul poate fi compilat static din libjpeg-turbo conform workflow-ului inclus. Nu depinde de Homebrew pe calculatorul destinatar dacă folosești aplicația compilată.
-
-## Instalare pe linie de comandă
-
-### macOS
-`brew install --cask fxjpeg`   # Or: `python -m pip install -r requirements-dev.txt && python scripts/build.py`
-
-### Windows
-`python -m venv .venv && .venv\Scripts\activate && pip install -r requirements-dev.txt && python scripts.build.py --jpegtran bin\jpegtran.exe --mozjpeg bin\mozjpegtran.exe`
-
-### Linux (Ubuntu/Debian)
-`sudo add-apt-repository ppa:libjpeg-turbo/ppa -y && sudo apt-get update && sudo apt-get install -y cmake build-essential python3-dev && python -m venv .venv && .venv\bin\activate && pip install -r requirements-dev.txt && cmake -S vendor/mozjpeg-4.1.5 -B vendor/mozjpeg-build -DCMAKE_BUILD_TYPE=Release && cmake --build vendor/mozjpeg-build --config Release --target jpegtran-static --parallel 3 && mkdir -p bin && cp vendor/mozjpeg-build/Release/jpegtran-static bin/mozjpegtran && python -m pip install -e .`
 
 ## Pachete
 
