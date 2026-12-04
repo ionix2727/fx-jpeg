@@ -26,7 +26,8 @@ Download the disk image from [GitHub Releases](https://github.com/ionix2727/fx-j
 
 ## Notes
 
-- The build targets **Apple Silicon (arm64)**, macOS 11 or newer.
+- The build targets **Apple Silicon (arm64)**, macOS 13 or newer
+  (the bundled Qt 6.10 framework is built with a 13.0 deployment target).
 - The app is ad-hoc signed, not notarised by Apple, which is why the first launch
   needs the right-click → Open step.
 - Everything runs locally: no account, no upload, no telemetry.
