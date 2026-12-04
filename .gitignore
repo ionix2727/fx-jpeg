@@ -17,3 +17,6 @@ bin/
 # Local build files (not for public repo)
 AGENTS.md
 CLAUDE.md
+
+# Local build files
+Validare.md
