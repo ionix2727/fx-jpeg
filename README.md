@@ -1,68 +1,98 @@
-# FX JPEG
+📸 Despre Aplicație
 
-Aplicație desktop pentru optimizarea și redimensionarea fotografiilor JPEG. Procesarea este locală, fără cont și fără upload.
+FX JPEG este o aplicație desktop pentru optimizarea și redimensionarea fotografiilor JPEG. Toate procesările sunt locale — nu există încărcare, cont sau telemetrie. Fotografele rămân pe calculatorul tău.
 
-## Utilizare
+Modele de Calitate
 
-1. Deschide **FX JPEG** și alege un folder sau fotografii. Poți trage fișiere/foldere în fereastră.
-2. Alege **Fără pierderi** (implicit), **Calitate vizuală · automată** sau **Calitate vizuală · fișier mic**.
-3. Alege **Păstrează originalele** (implicit) sau **Înlocuiește originalele**.
-4. Opțional, în modul vizual, activează redimensionarea și indică latura lungă în pixeli.
-5. Apasă **Optimizează fotografiile**. Dublu clic pe un rezultat îl deschide, iar pe o eroare afișează detaliile.
+Fără pierderi (implicit): Compară originalul cu JPEG Standard optimizat, JPEG Progressive și MozJPEG Progressive. Fiecare variantă este decodată și comparată prin amprenta SHA-256 a pixelilor, modul de culoare, dimensiunile și metadate. Se ține cea mică variantă verificată. Nicio metadată intencională nu este eliminate.
 
-Copiile se salvează într-un subfolder „FX JPEG — Optimizate” lângă fiecare fotografie. Rezultatele existente nu sunt suprascrise; se adaugă un număr. Subfolderele de rezultate și cele de siguranță sunt excluse din scanare. Oprirea se face după fotografia curentă.
+Calitate vizuală: Recodare progresivă care coboară calitatea cât permite fidelitatea. Calitățile 70, 74, 78, 82, 86, 90 și 95 sunt încercați în ordinea crescătoare și se ține prima variantă diferența față de originalul decodat este cel puțin 40 dB PSNR; dacă niciuna nu atinge pragul, se ține varianta cu fidelitate cea mare. Subsunarea culorii este preluată din original.
 
-**Fără pierderi:** aplicația compară originalul cu JPEG standard optimizat, JPEG progresiv și MozJPEG progresiv cu optimizarea scanărilor. Fiecare variantă este decodată și comparată cu originalul prin amprenta SHA-256 a pixelilor, modul de culoare, dimensiuni și metadate. Se păstrează cea mai mică variantă verificată. Un motor care eșuează nu împiedică folosirea celorlalte variante valide; dacă toate eșuează, originalul rămâne neatins și este raportată eroarea. Nu se elimină intenționat metadate. Câștigul poate fi mic sau zero pentru JPEG-uri deja optimizate. Nu promitem un procent fix.
+Fișier mic: Aceleași proceduri, cu pragul de fidelitate coborât la 33 dB și calitățile 52, 58, 65, 72, 80, 88 și 95. Rezultatele sunt mult mai mici (de obicei 40–50% la fotografii obișnuite), dar diferențele se pot observa la mărire și pe degradeuri fine.
 
-**Calitate vizuală:** recodare progresivă care coboară calitatea cât permite fidelitatea: se încearcă, în ordine crescătoare, calitățile 70, 74, 78, 82, 86, 90 și 95 și se păstrează prima variantă (deci cea mai mică) a cărei diferență față de originalul decodat rămâne la PSNR de cel puțin 40 dB; dacă niciuna nu atinge pragul, se păstrează varianta cu fidelitatea cea mai mare. Subeșantionarea culorii este preluată din original (4:2:0 rămâne 4:2:0, 4:4:4 rămâne 4:4:4). Pot exista diferențe fine; nu reprezintă compresie matematic fără pierderi. Păstrează EXIF, profilul ICC și XMP; alte metadate pot fi omise. Orientarea EXIF este aplicată. Redimensionarea schimbă pixelii, păstrează proporțiile și nu mărește imaginile mici. Fotografiile sunt procesate secvențial pentru a limita memoria.
+📱 Interfață Utilizator
 
-**Calitate vizuală · fișier mic:** aceeași procedură, cu pragul de fidelitate coborât la 33 dB și cu calitățile 52, 58, 65, 72, 80, 88 și 95. Rezultatele sunt mult mai mici (de regulă 40–50% la fotografii obișnuite), dar diferențele se pot observa la mărire și pe degradeuri fine. Rămâne o recodare cu pierderi.
+Aplicația are o interfeț temă întunecată cu accenturi verde, structurat astfel:
 
-Înlocuirea se face doar după decodarea și verificarea rezultatului, prin înlocuire atomică pe același volum. Originalul nu este înlocuit dacă rezultatul fără resize este mai mare. Înainte de fiecare înlocuire, originalul este copiat în subfolderul „FX JPEG — Originale” și verificat prin hash; dacă copia nu poate fi scrisă, fotografia nu este înlocuită. Butonul **Anulează ultimul lot** readuce originalele ultimului lot înlocuit, dacă acestea nu au fost modificate între timp. Copiile rămân pe disc până la anulare, așa că spațiul ocupat crește până atunci. Dacă alegi copii și compresia nu ajută, se salvează o copie identică.
+Barele Superioare
 
-## Progres și total
+Bară de titlu: Textul bold "FX JPEG" în verde închis, subtitle "Imagini multe. Spațiu mai puțin!"
+Butoane de acțiune (stânga la dreapta): "+ Alege folderul" (buton verde închis), "Adaugă fotografii" (buton alb cu bordă verde), checkbox "Include subfoldere" (îngadrată verde), "Golește lista" (buton text)
+Zona Principală (împărțită pe două coloane)
 
-Bara arată procentul lotului și numărul de fotografii procesate. Avansează și între variantele comparate/verificarea pixelilor din fotografia curentă. Procentele sunt calculate din etape, nu sunt o estimare a timpului rămas. Scanarea folderului este indicată separat prin mesajul de stare.
+Coloană stângă (aprox. 2/3 latime): Cardul mari cu bordură ghicelată albă.
 
-La final, un rezumat persistent arată totalul economisit în MB sau GB, procentul și numărul rezultatelor reușite. Sunt folosite unități zecimale: 1 MB = 1.000.000 bytes; 1 GB = 1.000.000.000 bytes. Erorile și fișierele neprocesate nu contribuie la total. Dacă un resize produce un rezultat mai mare, creșterea este scăzută din economie. După oprire se arată doar totalul fișierelor finalizate, iar bara nu este forțată la 100%.
+Antet card: "FOTOGRAFII • 0"
+Conținut central: Icon ↓stânga-sus>, textul "Adu fotografiile aici", secundarul "Trage un folder sau fișiere .jpg / .jpeg sau folosește butoanele de mai sus."
+Coloană dreaptă (aprox. 1/3 latime): Cardul alb cu titlul "Setări de export".
 
-**Dacă păstrezi originalele, copiile ocupă spațiu suplimentar. Totalul afișat reprezintă reducerea dimensiunii rezultatelor față de originale, nu spațiul efectiv eliberat pe disc.**
+SECŢIUNE COMPRESIE: Dropdown afișând "Fără pierderi" cu arrow dreapta, text sub: "Aceiași pixeli, fără recodare. Reducerea variază după original."
+SECŢIUNE SALVARE: Dropdown afișând "Păstrează originalele" cu arrow dreapta, text sub: "Copii în 'FX JPEG – Optimizate', lângă fiecare original."
+Opțiune Redimensionează: Quadrată deselectată cu label "Redimensionează".
+Input număr: "2560 px" lângă label "latura lungă" cu arrow-uri.
+Text sub: "Păstrează proporțiile. Nu mărește fotografiile mici."
+Info format: "JPEG → JPEG" și "EXIF și profil de culoare păsărate¹".
+Barele de Susp sens
 
-## Dezvoltare
+Coloane de statistici (stânga la dreapta): "FOTOGRAFII → 0", "DIMENSIUNE INIȚIALĂ → –", "SPAȚIU ECONOMISIT → –"
+Buton CTA mari: "Optimizează fotografiile →" (buton verde închis pe fundal galben-verdiu)
+Jec de progres: Track gri-gofrat cu "0% • 0 / 0 fotografii" pe partea dreaptă
+Mesaj de stare: "Pregătit. Adaugă primele fotografii."
+Bare Inferioare
 
-Necesită Python 3.13, macOS 13+ sau Windows 10/11 x64, jpegtran nativ din libjpeg-turbo și mozjpegtran nativ din MozJPEG 4.1.5. Pachetul compilat include ambele motoare.
+Bară de status (stânga): "Pregătit. Adaugă primele fotografii."
+Bară de credit (stânga): "Credite: FxStudio.co Team fxstudio.ro"
+Bară de link-uri (dreapta): "Cumpără-mi o cafea" cu icone YouTube, Instagram, Facebook
+Meniu de bare
 
-```sh
+FX JPEG: Despre, Ieșire
+Ajutor: Ghid de utilizare, Verifică actualizări, Pagina de versiuni
+Theme: Auto / Light / Dark toggle
+Language: RO / EN / DE / FR / ES / IT toggle
+Dock macOS
+
+Iconul verde (logo aplicație) în Dock cu butoanele traffic light (rosu/galben/verde) în baia titlului ferestrei
+🛠️ Dezvoltare
+
+Solicită Python 3.13, macOS 13+ sau Windows 10/11 x64, jpegtran nativ din libjpeg-turbo și mozjpegtran nativ din MozJPEG 4.1.5.
+
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
-# macOS, dacă jpegtran nu este instalat:
-brew install jpeg-turbo
-# Compilează și MozJPEG conform instrucțiunilor de mai jos.
 python main.py
 python -m pytest -q
 python scripts/build.py
-```
+Compilarea MozJPEG
 
-Pentru MozJPEG, descarcă sursa oficială `https://github.com/mozilla/mozjpeg/archive/refs/tags/v4.1.5.tar.gz`, extrage-o în `vendor/mozjpeg-4.1.5`, apoi compilează pe sistemul țintă cu CMake și un compilator C:
-
-```sh
 cmake -S vendor/mozjpeg-4.1.5 -B vendor/mozjpeg-build -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DENABLE_SHARED=OFF -DENABLE_STATIC=ON -DWITH_SIMD=OFF -DWITH_TURBOJPEG=OFF -DPNG_SUPPORTED=OFF -DCMAKE_BUILD_TYPE=Release
 cmake --build vendor/mozjpeg-build --config Release --target jpegtran-static --parallel 3
 mkdir -p bin
-cp vendor/mozjpeg-build/jpegtran-static bin/mozjpegtran
-```
+cp vendor/mozjpeg-build/Release/jpegtran-static bin/mozjpegtran
+Pe Windows, executabilul rezultat este vendor/mozjpeg-build/Release/jpegtran-static.exe; copiază-l ca bin/mozjpegtran.exe.
 
-Pe Windows, executabilul rezultat este `vendor/mozjpeg-build/Release/jpegtran-static.exe`; copiază-l ca `bin/mozjpegtran.exe`.
+Pe Windows, activează mediul cu .venv\Scripts\activate, folosește python și pune jpegtran.exe și mozjpegtran.exe în bin/, sau indică-le prin python scripts.build.py --jpegtran C:\path\jpegtran.exe --mozjpeg C:\path\mozjpegtran.exe.
 
-Pe Windows, activează mediul cu `.venv\Scripts\activate`, folosește `python` și pune `jpegtran.exe` și `mozjpegtran.exe` în `bin/`, sau indică-le prin `python scripts/build.py --jpegtran C:\cale\jpegtran.exe --mozjpeg C:\cale\mozjpegtran.exe`. Motorul poate fi compilat static din libjpeg-turbo conform workflow-ului inclus. Nu depinde de Homebrew pe calculatorul destinatar dacă folosești aplicația compilată.
+Motorul poate fi compilat static din libjpeg-turbo conform workflow-ului inclus. Nu depinde de Homebrew pe calculatorul destinatar dacă folosești aplicația compilată.
 
-## Pachete
+📦 Pachete pentru Platforme
 
-Compilarea se face pe fiecare sistem țintă. Workflow-ul `.github/workflows/build.yml`, pornit manual sau printr-un tag `v*`, compilează ambele motoare statice, rulează testele și produce artefacte pentru macOS Apple Silicon și Windows x64. Codul nu este publicat automat.
+Produce instalatori pentru toate trei S.O.-le principale:
 
-Versiunea macOS locală este în `dist/FX JPEG.app`. Aplicațiile nu sunt semnate cu un certificat de distribuție și nici notarizate. Pentru distribuție publică sunt necesare certificatele proprietarului și testarea pe calculatoarele țintă. Windows și Mac Intel nu sunt validate prin rulare pe acest Mac.
+Platform	Tip installer	Comandă
+macOS	DMG + Bundle App	brew install --cask fxjpeg sau build din sursă
+Windows	Inno Setup .exe	Build via python scripts.build.py cu binarii jpegtran/mozjpeg
+Linux	.deb + .tar.gz	apt dependențe de build + script-uri din packaging/
+Resurse
 
-## Verificări
+assets/icon-source.png (1024×1024, canal alfa) — sursă pentru toate generațiile de icon
+assets/icon.icns (10 variante, 1024×1024) — format .icns macOS
+assets/icon.ico (7 mărimi) — format .ico Windows
+assets/icon.png (512×512) — icon generic
+assets/interface.png — imagine promotională pentru README
+📜 Licență
 
-Testele acoperă identitatea pixelilor și metadatelor în modul lossless, orientarea/resize, păstrarea originalelor, coliziuni de nume, fișiere corupte, eșec la salvare, scanare și starea interfeței. Datele de probă sunt generate în directoare temporare; fotografiile utilizatorului nu sunt procesate la testare.
+Vezi NOTICE.md pentru licențele componentelor terțieri (PySide6/LGPL, Pillow/HPND, MozJPEG/BSD-3-Clause, libjpeg-turbo/BSD-3-Clause).
+
+📬 Contact
+
+FxStudio.ro Team — https://www.fxstudio.ro
