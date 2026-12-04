@@ -23,9 +23,11 @@ Download the installer for your system from the
 | Linux x64, no root | `FX-JPEG-<version>-Linux-x64.tar.gz` | Extract it and run `FX JPEG/FX JPEG`. |
 
 The application can update itself: **Help → Check for updates** downloads the installer for
-your system. The packages are not notarised by Apple or signed with a Windows certificate,
-so the first launch needs the right-click → Open step on macOS and a SmartScreen
-confirmation on Windows.
+your system and checks it against the `SHA256SUMS` file attached to the release, so a
+truncated or tampered download is deleted instead of opened. You can run the same check by
+hand with `sha256sum -c SHA256SUMS` (Linux) or `shasum -a 256 -c SHA256SUMS` (macOS).
+The packages are not notarised by Apple or signed with a Windows certificate, so the first
+launch needs the right-click → Open step on macOS and a SmartScreen confirmation on Windows.
 
 #### Build from source
 ```sh
@@ -98,8 +100,11 @@ Descarcă instalatorul potrivit sistemului tău din
 | Linux x64, fără root | `FX-JPEG-<versiune>-Linux-x64.tar.gz` | Extrage arhiva și rulează `FX JPEG/FX JPEG`. |
 
 Aplicația se poate actualiza singură: **Help → Check for updates** descarcă instalatorul
-pentru sistemul tău. Pachetele nu sunt notarizate de Apple și nu au certificat Windows,
-așa că prima lansare cere clic dreapta → Open pe macOS și confirmarea SmartScreen pe Windows.
+pentru sistemul tău și îl verifică față de fișierul `SHA256SUMS` atașat versiunii, așa că o
+descărcare trunchiată sau modificată este ștearsă în loc să fie deschisă. Poți face aceeași
+verificare manual cu `sha256sum -c SHA256SUMS` (Linux) sau `shasum -a 256 -c SHA256SUMS` (macOS).
+Pachetele nu sunt notarizate de Apple și nu au certificat Windows, așa că prima lansare cere
+clic dreapta → Open pe macOS și confirmarea SmartScreen pe Windows.
 
 #### Compilare din surse
 ```sh
