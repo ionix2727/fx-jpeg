@@ -1,0 +1,762 @@
+"""Every line of interface copy, in the languages the app offers.
+
+The Romanian text is the source of truth: a missing translation falls back to it,
+so a new key never shows a blank label.  Placeholders use str.format names.
+"""
+
+LANGUAGES = (
+    ('ro', 'Română'),
+    ('en', 'English'),
+    ('de', 'Deutsch'),
+    ('fr', 'Français'),
+    ('es', 'Español'),
+    ('it', 'Italiano'),
+)
+
+STRINGS = {
+    'window_title': {
+        'ro': 'FX JPEG • Mai puțin spațiu. Aceleași amintiri.',
+        'en': 'FX JPEG • Less space. Same memories.',
+        'de': 'FX JPEG • Weniger Platz. Dieselben Erinnerungen.',
+        'fr': 'FX JPEG • Moins d’espace. Les mêmes souvenirs.',
+        'es': 'FX JPEG • Menos espacio. Los mismos recuerdos.',
+        'it': 'FX JPEG • Meno spazio. Gli stessi ricordi.',
+    },
+    'tagline': {
+        'ro': 'Imagini mai multe. Spațiu mai puțin!',
+        'en': 'More images. Less space!',
+        'de': 'Mehr Bilder. Weniger Platz!',
+        'fr': 'Plus d’images. Moins d’espace !',
+        'es': 'Más imágenes. Menos espacio.',
+        'it': 'Più immagini. Meno spazio.',
+    },
+    'lang_tooltip': {
+        'ro': 'Limba aplicației',
+        'en': 'App language',
+        'de': 'Sprache der App',
+        'fr': 'Langue de l’application',
+        'es': 'Idioma de la aplicación',
+        'it': 'Lingua dell’app',
+    },
+    'add': {
+        'ro': '+  Adaugă fotografii',
+        'en': '+  Add photos',
+        'de': '+  Fotos hinzufügen',
+        'fr': '+  Ajouter des photos',
+        'es': '+  Añadir fotos',
+        'it': '+  Aggiungi foto',
+    },
+    'add_tip': {
+        'ro': 'Adaugă fișiere JPEG din calculator',
+        'en': 'Add JPEG files from your computer',
+        'de': 'JPEG-Dateien vom Computer hinzufügen',
+        'fr': 'Ajouter des fichiers JPEG depuis l’ordinateur',
+        'es': 'Añade archivos JPEG del equipo',
+        'it': 'Aggiungi file JPEG dal computer',
+    },
+    'folder': {
+        'ro': 'Alege folder',
+        'en': 'Choose folder',
+        'de': 'Ordner wählen',
+        'fr': 'Choisir un dossier',
+        'es': 'Elegir carpeta',
+        'it': 'Scegli cartella',
+    },
+    'folder_tip': {
+        'ro': 'Adaugă toate JPEG-urile dintr-un folder',
+        'en': 'Add every JPEG in a folder',
+        'de': 'Alle JPEGs eines Ordners hinzufügen',
+        'fr': 'Ajouter tous les JPEG d’un dossier',
+        'es': 'Añade todos los JPEG de una carpeta',
+        'it': 'Aggiungi tutti i JPEG di una cartella',
+    },
+    'recursive': {
+        'ro': 'Include subfoldere',
+        'en': 'Include subfolders',
+        'de': 'Unterordner einbeziehen',
+        'fr': 'Inclure les sous-dossiers',
+        'es': 'Incluir subcarpetas',
+        'it': 'Includi sottocartelle',
+    },
+    'recursive_tip': {
+        'ro': 'Caută și în subfolderele folderului ales',
+        'en': 'Also search inside the chosen folder’s subfolders',
+        'de': 'Auch in Unterordnern des gewählten Ordners suchen',
+        'fr': 'Chercher aussi dans les sous-dossiers du dossier choisi',
+        'es': 'Busca también en las subcarpetas de la carpeta elegida',
+        'it': 'Cerca anche nelle sottocartelle della cartella scelta',
+    },
+    'clear': {
+        'ro': 'Golește lista',
+        'en': 'Clear list',
+        'de': 'Liste leeren',
+        'fr': 'Vider la liste',
+        'es': 'Vaciar lista',
+        'it': 'Svuota elenco',
+    },
+    'queue': {
+        'ro': 'FOTOGRAFII · {n}',
+        'en': 'PHOTOS · {n}',
+        'de': 'FOTOS · {n}',
+        'fr': 'PHOTOS · {n}',
+        'es': 'FOTOS · {n}',
+        'it': 'FOTO · {n}',
+    },
+    'open_hint': {
+        'ro': 'Dublu clic pentru a deschide',
+        'en': 'Double-click to open',
+        'de': 'Doppelklick zum Öffnen',
+        'fr': 'Double-clic pour ouvrir',
+        'es': 'Doble clic para abrir',
+        'it': 'Doppio clic per aprire',
+    },
+    'col_photo': {
+        'ro': 'FOTOGRAFIE', 'en': 'PHOTO', 'de': 'FOTO',
+        'fr': 'PHOTO', 'es': 'FOTO', 'it': 'FOTO',
+    },
+    'col_original': {
+        'ro': 'ORIGINAL', 'en': 'ORIGINAL', 'de': 'ORIGINAL',
+        'fr': 'ORIGINAL', 'es': 'ORIGINAL', 'it': 'ORIGINALE',
+    },
+    'col_result': {
+        'ro': 'REZULTAT', 'en': 'RESULT', 'de': 'ERGEBNIS',
+        'fr': 'RÉSULTAT', 'es': 'RESULTADO', 'it': 'RISULTATO',
+    },
+    'col_state': {
+        'ro': 'STARE', 'en': 'STATUS', 'de': 'STATUS',
+        'fr': 'ÉTAT', 'es': 'ESTADO', 'it': 'STATO',
+    },
+    'empty_title': {
+        'ro': 'Nicio fotografie în listă',
+        'en': 'No photos in the list',
+        'de': 'Keine Fotos in der Liste',
+        'fr': 'Aucune photo dans la liste',
+        'es': 'Ninguna foto en la lista',
+        'it': 'Nessuna foto nell’elenco',
+    },
+    'empty_hint': {
+        'ro': 'Trage un folder sau fișiere JPEG în fereastră,\nsau începe cu „Adaugă fotografii”.',
+        'en': 'Drop a folder or JPEG files into the window,\nor start with “Add photos”.',
+        'de': 'Ziehe einen Ordner oder JPEG-Dateien ins Fenster,\noder starte mit „Fotos hinzufügen“.',
+        'fr': 'Déposez un dossier ou des fichiers JPEG dans la fenêtre,\nou commencez par « Ajouter des photos ».',
+        'es': 'Arrastra una carpeta o archivos JPEG a la ventana,\no empieza con «Añadir fotos».',
+        'it': 'Trascina una cartella o file JPEG nella finestra,\no inizia con «Aggiungi foto».',
+    },
+    'develop': {
+        'ro': 'Setări', 'en': 'Settings', 'de': 'Einstellungen',
+        'fr': 'Réglages', 'es': 'Ajustes', 'it': 'Impostazioni',
+    },
+    'compression': {
+        'ro': 'COMPRESIE', 'en': 'COMPRESSION', 'de': 'KOMPRESSION',
+        'fr': 'COMPRESSION', 'es': 'COMPRESIÓN', 'it': 'COMPRESSIONE',
+    },
+    'mode_lossless': {
+        'ro': 'Fără pierderi', 'en': 'Lossless', 'de': 'Verlustfrei',
+        'fr': 'Sans perte', 'es': 'Sin pérdida', 'it': 'Senza perdita',
+    },
+    'mode_visual': {
+        'ro': 'Calitate vizuală · automată',
+        'en': 'Visual quality · automatic',
+        'de': 'Bildqualität · automatisch',
+        'fr': 'Qualité visuelle · auto',
+        'es': 'Calidad visual · automática',
+        'it': 'Qualità visiva · automatica',
+    },
+    'mode_compact': {
+        'ro': 'Calitate vizuală · fișier mic',
+        'en': 'Visual quality · small file',
+        'de': 'Bildqualität · kleine Datei',
+        'fr': 'Qualité visuelle · fichier léger',
+        'es': 'Calidad visual · archivo pequeño',
+        'it': 'Qualità visiva · file piccolo',
+    },
+    'why_lossless': {
+        'ro': 'Compară JPEG și MozJPEG.\nVerifică pixelii și păstrează minimul.',
+        'en': 'Compares JPEG and MozJPEG.\nChecks the pixels and keeps the smallest.',
+        'de': 'Vergleicht JPEG und MozJPEG.\nPrüft die Pixel und behält das Kleinste.',
+        'fr': 'Compare JPEG et MozJPEG.\nVérifie les pixels et garde le plus léger.',
+        'es': 'Compara JPEG y MozJPEG.\nVerifica los píxeles y conserva el menor.',
+        'it': 'Confronta JPEG e MozJPEG.\nVerifica i pixel e tiene il più piccolo.',
+    },
+    'why_visual': {
+        'ro': 'Recodare cât mai mică, cu fidelitate măsurată.\nPot apărea diferențe fine.',
+        'en': 'Smallest re-encode, with measured fidelity.\nSubtle differences may appear.',
+        'de': 'Kleinstmögliche Neukodierung mit gemessener Treue.\nFeine Unterschiede sind möglich.',
+        'fr': 'Réencodage le plus léger, fidélité mesurée.\nDe fines différences sont possibles.',
+        'es': 'Recodificación mínima, con fidelidad medida.\nPueden aparecer diferencias finas.',
+        'it': 'Ricodifica minima, con fedeltà misurata.\nPossono comparire differenze fini.',
+    },
+    'why_compact': {
+        'ro': 'Compresie maximă (fidelitate ~33 dB).\nFișiere mult mai mici, diferențe vizibile la mărire.',
+        'en': 'Maximum compression (fidelity ~33 dB).\nMuch smaller files, differences show when zoomed in.',
+        'de': 'Maximale Kompression (Treue ~33 dB).\nViel kleinere Dateien, beim Zoomen sichtbare Unterschiede.',
+        'fr': 'Compression maximale (fidélité ~33 dB).\nFichiers bien plus légers, différences visibles au zoom.',
+        'es': 'Compresión máxima (fidelidad ~33 dB).\nArchivos mucho más pequeños, diferencias visibles al ampliar.',
+        'it': 'Compressione massima (fedeltà ~33 dB).\nFile molto più piccoli, differenze visibili ingrandendo.',
+    },
+    'save': {
+        'ro': 'SALVARE', 'en': 'SAVE', 'de': 'SPEICHERN',
+        'fr': 'ENREGISTRER', 'es': 'GUARDAR', 'it': 'SALVATAGGIO',
+    },
+    'dest_keep': {
+        'ro': 'Păstrează originalele', 'en': 'Keep originals',
+        'de': 'Originale behalten', 'fr': 'Garder les originaux',
+        'es': 'Conservar originales', 'it': 'Mantieni gli originali',
+    },
+    'dest_replace': {
+        'ro': 'Înlocuiește originalele', 'en': 'Replace originals',
+        'de': 'Originale ersetzen', 'fr': 'Remplacer les originaux',
+        'es': 'Reemplazar originales', 'it': 'Sostituisci gli originali',
+    },
+    'dest_copy': {
+        'ro': 'Copia în folder...', 'en': 'Copy to folder…',
+        'de': 'In Ordner kopieren…', 'fr': 'Copier dans un dossier…',
+        'es': 'Copiar en carpeta…', 'it': 'Copia nella cartella…',
+    },
+    'dest_keep_note': {
+        'ro': 'Copii în „FX JPEG — Optimizate”, lângă fiecare original.',
+        'en': 'Copies go to “FX JPEG — Optimized”, next to each original.',
+        'de': 'Kopien nach „FX JPEG — Optimiert“, neben jedem Original.',
+        'fr': 'Copies dans « FX JPEG — Optimisées », à côté de chaque original.',
+        'es': 'Copias en «FX JPEG — Optimizadas», junto a cada original.',
+        'it': 'Copie in «FX JPEG — Ottimizzate», accanto a ogni originale.',
+    },
+    'dest_replace_note': {
+        'ro': 'Originalele sunt înlocuite după verificare. O copie de siguranță permite anularea ultimului lot.',
+        'en': 'Originals are replaced after verification. A verified backup makes the last batch undoable.',
+        'de': 'Originale werden nach der Prüfung ersetzt. Eine Sicherungskopie erlaubt das Rückgängigmachen.',
+        'fr': 'Les originaux sont remplacés après vérification. Une copie de sécurité permet d’annuler le dernier lot.',
+        'es': 'Los originales se reemplazan tras la verificación. Una copia de seguridad permite deshacer el último lote.',
+        'it': 'Gli originali vengono sostituiti dopo la verifica. Una copia di sicurezza permette di annullare l’ultimo lotto.',
+    },
+    'dest_copy_note': {
+        'ro': 'Copii în „{name}”. Îl poți schimba alegând din nou opțiunea.',
+        'en': 'Copies go to “{name}”. Pick the option again to change it.',
+        'de': 'Kopien nach „{name}“. Erneutes Auswählen ändert den Ordner.',
+        'fr': 'Copies dans « {name} ». Choisissez à nouveau l’option pour changer.',
+        'es': 'Copias en «{name}». Elige de nuevo la opción para cambiarla.',
+        'it': 'Copie in «{name}». Scegli di nuovo l’opzione per cambiarla.',
+    },
+    'dimensions': {
+        'ro': 'DIMENSIUNE', 'en': 'SIZE', 'de': 'GRÖSSE',
+        'fr': 'DIMENSION', 'es': 'TAMAÑO', 'it': 'DIMENSIONE',
+    },
+    'resize': {
+        'ro': 'Redimensionează', 'en': 'Resize', 'de': 'Skalieren',
+        'fr': 'Redimensionner', 'es': 'Redimensionar', 'it': 'Ridimensiona',
+    },
+    'resize_tip': {
+        'ro': 'Micșorează fotografiile păstrând proporțiile; imaginile mici nu sunt mărite',
+        'en': 'Shrinks photos keeping proportions; small images are never enlarged',
+        'de': 'Verkleinert Fotos mit gleichen Proportionen; kleine Bilder werden nicht vergrößert',
+        'fr': 'Réduit les photos en gardant les proportions ; les petites images ne sont pas agrandies',
+        'es': 'Reduce las fotos manteniendo proporciones; las imágenes pequeñas no se amplían',
+        'it': 'Riduce le foto mantenendo le proporzioni; le immagini piccole non vengono ingrandite',
+    },
+    'edge_name': {
+        'ro': 'Latura lungă în pixeli', 'en': 'Long edge in pixels',
+        'de': 'Lange Kante in Pixeln', 'fr': 'Grand côté en pixels',
+        'es': 'Lado largo en píxeles', 'it': 'Lato lungo in pixel',
+    },
+    'edge_tip': {
+        'ro': 'Latura lungă a rezultatului', 'en': 'Long edge of the result',
+        'de': 'Lange Kante des Ergebnisses', 'fr': 'Grand côté du résultat',
+        'es': 'Lado largo del resultado', 'it': 'Lato lungo del risultato',
+    },
+    'traces': {
+        'ro': 'EXIF și profil ICC păstrate în modul fără pierderi.',
+        'en': 'EXIF and the ICC profile are kept in lossless mode.',
+        'de': 'EXIF und ICC-Profil bleiben im verlustfreien Modus erhalten.',
+        'fr': 'EXIF et profil ICC conservés en mode sans perte.',
+        'es': 'EXIF y perfil ICC se conservan en modo sin pérdida.',
+        'it': 'EXIF e profilo ICC mantenuti in modalità senza perdita.',
+    },
+    'metric_count': {
+        'ro': 'FOTOGRAFII', 'en': 'PHOTOS', 'de': 'FOTOS',
+        'fr': 'PHOTOS', 'es': 'FOTOS', 'it': 'FOTO',
+    },
+    'metric_total': {
+        'ro': 'DIMENSIUNE INIȚIALĂ', 'en': 'ORIGINAL SIZE', 'de': 'AUSGANGSGRÖSSE',
+        'fr': 'TAILLE INITIALE', 'es': 'TAMAÑO INICIAL', 'it': 'DIMENSIONE INIZIALE',
+    },
+    'metric_saved': {
+        'ro': 'SPAȚIU ECONOMISIT', 'en': 'SPACE SAVED', 'de': 'GESPARTER PLATZ',
+        'fr': 'ESPACE GAGNÉ', 'es': 'ESPACIO AHORRADO', 'it': 'SPAZIO RISPARMIATO',
+    },
+    'stop': {
+        'ro': 'Oprește', 'en': 'Stop', 'de': 'Stopp',
+        'fr': 'Arrêter', 'es': 'Detener', 'it': 'Ferma',
+    },
+    'stop_tip': {
+        'ro': 'Oprește lotul după fotografia curentă',
+        'en': 'Stops the batch after the current photo',
+        'de': 'Stoppt den Stapel nach dem aktuellen Foto',
+        'fr': 'Arrête le lot après la photo en cours',
+        'es': 'Detiene el lote tras la foto actual',
+        'it': 'Ferma il lotto dopo la foto corrente',
+    },
+    'start': {
+        'ro': 'Optimizează  →', 'en': 'Optimize  →', 'de': 'Optimieren  →',
+        'fr': 'Optimiser  →', 'es': 'Optimizar  →', 'it': 'Ottimizza  →',
+    },
+    'start_tip': {
+        'ro': 'Pornește optimizarea lotului', 'en': 'Starts optimizing the batch',
+        'de': 'Startet die Optimierung des Stapels', 'fr': 'Lance l’optimisation du lot',
+        'es': 'Inicia la optimización del lote', 'it': 'Avvia l’ottimizzazione del lotto',
+    },
+    'progress': {
+        'ro': '{pct}% · {done} / {total} fotografii',
+        'en': '{pct}% · {done} / {total} photos',
+        'de': '{pct}% · {done} / {total} Fotos',
+        'fr': '{pct}% · {done} / {total} photos',
+        'es': '{pct}% · {done} / {total} fotos',
+        'it': '{pct}% · {done} / {total} foto',
+    },
+    'undo': {
+        'ro': 'Anulează ultimul lot', 'en': 'Undo last batch',
+        'de': 'Letzten Stapel rückgängig', 'fr': 'Annuler le dernier lot',
+        'es': 'Deshacer el último lote', 'it': 'Annulla l’ultimo lotto',
+    },
+    'reveal': {
+        'ro': 'Deschide rezultatele ↗', 'en': 'Open results ↗',
+        'de': 'Ergebnisse öffnen ↗', 'fr': 'Ouvrir les résultats ↗',
+        'es': 'Abrir resultados ↗', 'it': 'Apri i risultati ↗',
+    },
+    'credits_label': {
+        'ro': 'Credite: FxStudio.ro Team', 'en': 'Credits: FxStudio.ro Team',
+        'de': 'Credits: FxStudio.ro Team', 'fr': 'Crédits : FxStudio.ro Team',
+        'es': 'Créditos: FxStudio.ro Team', 'it': 'Crediti: FxStudio.ro Team',
+    },
+    'coffee': {
+        'ro': '☕  Cumpără-mi o cafea', 'en': '☕  Buy me a coffee',
+        'de': '☕  Spendier mir einen Kaffee', 'fr': '☕  Offre-moi un café',
+        'es': '☕  Invítame a un café', 'it': '☕  Offrimi un caffè',
+    },
+    'theme_name': {
+        'ro': 'Aspectul ferestrei', 'en': 'Window appearance',
+        'de': 'Fensterdarstellung', 'fr': 'Apparence de la fenêtre',
+        'es': 'Aspecto de la ventana', 'it': 'Aspetto della finestra',
+    },
+    'theme_tip': {
+        'ro': 'Aspect: automat urmărește sistemul; luminos și întunecat îl înlocuiesc.',
+        'en': 'Appearance: automatic follows the system; light and dark override it.',
+        'de': 'Darstellung: Automatisch folgt dem System; Hell und Dunkel überschreiben es.',
+        'fr': 'Apparence : automatique suit le système ; clair et sombre la remplacent.',
+        'es': 'Aspecto: automático sigue al sistema; claro y oscuro lo sustituyen.',
+        'it': 'Aspetto: automatico segue il sistema; chiaro e scuro lo sostituiscono.',
+    },
+    'theme_auto': {
+        'ro': 'Automat', 'en': 'Automatic', 'de': 'Automatisch',
+        'fr': 'Automatique', 'es': 'Automático', 'it': 'Automatico',
+    },
+    'theme_light': {
+        'ro': 'Luminos', 'en': 'Light', 'de': 'Hell',
+        'fr': 'Clair', 'es': 'Claro', 'it': 'Chiaro',
+    },
+    'theme_dark': {
+        'ro': 'Întunecat', 'en': 'Dark', 'de': 'Dunkel',
+        'fr': 'Sombre', 'es': 'Oscuro', 'it': 'Scuro',
+    },
+    'pending': {
+        'ro': 'În așteptare', 'en': 'Waiting', 'de': 'Wartet',
+        'fr': 'En attente', 'es': 'En espera', 'it': 'In attesa',
+    },
+    'status_ready': {
+        'ro': 'Pregătit. Adaugă primele fotografii.',
+        'en': 'Ready. Add your first photos.',
+        'de': 'Bereit. Füge die ersten Fotos hinzu.',
+        'fr': 'Prêt. Ajoutez vos premières photos.',
+        'es': 'Listo. Añade las primeras fotos.',
+        'it': 'Pronto. Aggiungi le prime foto.',
+    },
+    'status_scanning': {
+        'ro': 'Caut fotografii JPEG…', 'en': 'Looking for JPEG photos…',
+        'de': 'Suche JPEG-Fotos…', 'fr': 'Recherche des photos JPEG…',
+        'es': 'Buscando fotos JPEG…', 'it': 'Cerco foto JPEG…',
+    },
+    'status_found': {
+        'ro': 'JPEG-uri găsite: {found} · în listă: {listed}.',
+        'en': 'JPEG files found: {found} · in the list: {listed}.',
+        'de': 'Gefundene JPEG-Dateien: {found} · in der Liste: {listed}.',
+        'fr': 'Fichiers JPEG trouvés : {found} · dans la liste : {listed}.',
+        'es': 'Archivos JPEG encontrados: {found} · en la lista: {listed}.',
+        'it': 'File JPEG trovati: {found} · nell’elenco: {listed}.',
+    },
+    'status_none': {
+        'ro': 'Nu am găsit fișiere JPEG în selecție.',
+        'en': 'No JPEG files found in the selection.',
+        'de': 'Keine JPEG-Dateien in der Auswahl gefunden.',
+        'fr': 'Aucun fichier JPEG trouvé dans la sélection.',
+        'es': 'No se encontraron archivos JPEG en la selección.',
+        'it': 'Nessun file JPEG trovato nella selezione.',
+    },
+    'status_folder_error': {
+        'ro': 'Folderul nu a putut fi citit: {error}',
+        'en': 'The folder could not be read: {error}',
+        'de': 'Der Ordner konnte nicht gelesen werden: {error}',
+        'fr': 'Le dossier n’a pas pu être lu : {error}',
+        'es': 'No se pudo leer la carpeta: {error}',
+        'it': 'Impossibile leggere la cartella: {error}',
+    },
+    'status_starting': {
+        'ro': 'Optimizez prima fotografie…', 'en': 'Optimizing the first photo…',
+        'de': 'Optimiere das erste Foto…', 'fr': 'Optimisation de la première photo…',
+        'es': 'Optimizando la primera foto…', 'it': 'Ottimizzo la prima foto…',
+    },
+    'status_stopping': {
+        'ro': 'Opresc procesarea curentă…', 'en': 'Stopping the current run…',
+        'de': 'Breche den laufenden Vorgang ab…', 'fr': 'Arrêt du traitement en cours…',
+        'es': 'Deteniendo el procesamiento…', 'it': 'Interrompo l’elaborazione…',
+    },
+    'status_done': {
+        'ro': 'Gata · procesate: {done} · erori: {errors}. Dublu clic pentru detalii.',
+        'en': 'Done · processed: {done} · errors: {errors}. Double-click for details.',
+        'de': 'Fertig · verarbeitet: {done} · Fehler: {errors}. Doppelklick für Details.',
+        'fr': 'Terminé · traitées : {done} · erreurs : {errors}. Double-clic pour les détails.',
+        'es': 'Listo · procesadas: {done} · errores: {errors}. Doble clic para detalles.',
+        'it': 'Fatto · elaborate: {done} · errori: {errors}. Doppio clic per i dettagli.',
+    },
+    'status_stopped': {
+        'ro': 'Oprit · procesate: {done} · erori: {errors}. Dublu clic pentru detalii.',
+        'en': 'Stopped · processed: {done} · errors: {errors}. Double-click for details.',
+        'de': 'Gestoppt · verarbeitet: {done} · Fehler: {errors}. Doppelklick für Details.',
+        'fr': 'Arrêté · traitées : {done} · erreurs : {errors}. Double-clic pour les détails.',
+        'es': 'Detenido · procesadas: {done} · errores: {errors}. Doble clic para detalles.',
+        'it': 'Fermato · elaborate: {done} · errori: {errors}. Doppio clic per i dettagli.',
+    },
+    'status_metadata': {
+        'ro': '  ¹ Recodarea poate elimina unele metadate.',
+        'en': '  ¹ Re-encoding may drop some metadata.',
+        'de': '  ¹ Neukodierung kann manche Metadaten entfernen.',
+        'fr': '  ¹ Le réencodage peut supprimer certaines métadonnées.',
+        'es': '  ¹ La recodificación puede eliminar algunos metadatos.',
+        'it': '  ¹ La ricodifica può rimuovere alcuni metadati.',
+    },
+    'status_restored': {
+        'ro': '{restored} originale readuse', 'en': '{restored} originals restored',
+        'de': '{restored} Originale wiederhergestellt', 'fr': '{restored} originaux restaurés',
+        'es': '{restored} originales restaurados', 'it': '{restored} originali ripristinati',
+    },
+    'completion_saved': {
+        'ro': 'Total economisit: {amount} · {percent}% · fotografii reușite: {count}',
+        'en': 'Total saved: {amount} · {percent}% · photos done: {count}',
+        'de': 'Insgesamt gespart: {amount} · {percent}% · erfolgreiche Fotos: {count}',
+        'fr': 'Total économisé : {amount} · {percent}% · photos réussies : {count}',
+        'es': 'Total ahorrado: {amount} · {percent}% · fotos correctas: {count}',
+        'it': 'Totale risparmiato: {amount} · {percent}% · foto riuscite: {count}',
+    },
+    'completion_growth': {
+        'ro': 'Creștere totală: {amount} · {percent}% · fotografii reușite: {count}',
+        'en': 'Total increase: {amount} · {percent}% · photos done: {count}',
+        'de': 'Gesamtzunahme: {amount} · {percent}% · erfolgreiche Fotos: {count}',
+        'fr': 'Augmentation totale : {amount} · {percent}% · photos réussies : {count}',
+        'es': 'Aumento total: {amount} · {percent}% · fotos correctas: {count}',
+        'it': 'Aumento totale: {amount} · {percent}% · foto riuscite: {count}',
+    },
+    'dlg_copy_folder': {
+        'ro': 'Alege folderul pentru copii', 'en': 'Choose the folder for copies',
+        'de': 'Zielordner für Kopien wählen', 'fr': 'Choisir le dossier des copies',
+        'es': 'Elegir la carpeta de copias', 'it': 'Scegli la cartella per le copie',
+    },
+    'dlg_photos_folder': {
+        'ro': 'Alege folderul cu fotografii', 'en': 'Choose the folder with photos',
+        'de': 'Ordner mit Fotos wählen', 'fr': 'Choisir le dossier des photos',
+        'es': 'Elegir la carpeta con fotos', 'it': 'Scegli la cartella con le foto',
+    },
+    'dlg_add_files': {
+        'ro': 'Adaugă fotografii JPEG', 'en': 'Add JPEG photos',
+        'de': 'JPEG-Fotos hinzufügen', 'fr': 'Ajouter des photos JPEG',
+        'es': 'Añadir fotos JPEG', 'it': 'Aggiungi foto JPEG',
+    },
+    'filter_jpeg': {
+        'ro': 'JPEG (*.jpg *.jpeg *.JPG *.JPEG)', 'en': 'JPEG (*.jpg *.jpeg *.JPG *.JPEG)',
+        'de': 'JPEG (*.jpg *.jpeg *.JPG *.JPEG)', 'fr': 'JPEG (*.jpg *.jpeg *.JPG *.JPEG)',
+        'es': 'JPEG (*.jpg *.jpeg *.JPG *.JPEG)', 'it': 'JPEG (*.jpg *.jpeg *.JPG *.JPEG)',
+    },
+    'msg_engine_title': {
+        'ro': 'Motor indisponibil', 'en': 'Engine unavailable',
+        'de': 'Engine nicht verfügbar', 'fr': 'Moteur indisponible',
+        'es': 'Motor no disponible', 'it': 'Motore non disponibile',
+    },
+    'msg_engine_body': {
+        'ro': 'Nu am găsit un motor de optimizare. Consultă instrucțiunile de instalare sau reinstalează aplicația.',
+        'en': 'No optimization engine was found. Check the installation notes or reinstall the app.',
+        'de': 'Es wurde kein Optimierungs-Engine gefunden. Prüfe die Installationshinweise oder installiere die App neu.',
+        'fr': 'Aucun moteur d’optimisation trouvé. Consultez les notes d’installation ou réinstallez l’application.',
+        'es': 'No se encontró un motor de optimización. Consulta las notas de instalación o reinstala la aplicación.',
+        'it': 'Nessun motore di ottimizzazione trovato. Controlla le note di installazione o reinstalla l’app.',
+    },
+    'msg_replace_title': {
+        'ro': 'Înlocuiești originalele?', 'en': 'Replace the originals?',
+        'de': 'Originale ersetzen?', 'fr': 'Remplacer les originaux ?',
+        'es': '¿Reemplazar los originales?', 'it': 'Sostituire gli originali?',
+    },
+    'msg_replace_body': {
+        'ro': 'Vor fi procesate {count} fotografii. Originalele vor fi înlocuite cu rezultatele verificate, iar o copie de siguranță a fiecăruia este păstrată în „FX JPEG — Originale”.\n\nAnularea ultimului lot readuce originalele.',
+        'en': '{count} photos will be processed. Each original is replaced by its verified result, and a verified backup is kept in “FX JPEG — Originals”.\n\nUndoing the last batch brings the originals back.',
+        'de': '{count} Fotos werden verarbeitet. Jedes Original wird durch sein geprüftes Ergebnis ersetzt; eine geprüfte Sicherung liegt in „FX JPEG — Originale“.\n\nRückgängig machen stellt die Originale wieder her.',
+        'fr': '{count} photos seront traitées. Chaque original est remplacé par son résultat vérifié, et une copie de sécurité vérifiée est conservée dans « FX JPEG — Originaux ».\n\nAnnuler le dernier lot restaure les originaux.',
+        'es': 'Se procesarán {count} fotos. Cada original se reemplaza por su resultado verificado y se guarda una copia de seguridad verificada en «FX JPEG — Originales».\n\nDeshacer el último lote restaura los originales.',
+        'it': 'Verranno elaborate {count} foto. Ogni originale viene sostituito dal risultato verificato e una copia di sicurezza verificata resta in «FX JPEG — Originali».\n\nAnnullare l’ultimo lotto ripristina gli originali.',
+    },
+    'msg_undo_title': {
+        'ro': 'Readuci originalele?', 'en': 'Restore the originals?',
+        'de': 'Originale wiederherstellen?', 'fr': 'Restaurer les originaux ?',
+        'es': '¿Restaurar los originales?', 'it': 'Ripristinare gli originali?',
+    },
+    'msg_undo_body': {
+        'ro': 'Se readuc originalele a {count} fotografii din ultimul lot, în locul rezultatelor. Copiile de siguranță se mută înapoi.',
+        'en': 'The originals of {count} photos from the last batch replace their results. The backups are moved back.',
+        'de': 'Die Originale von {count} Fotos aus dem letzten Stapel ersetzen die Ergebnisse. Die Sicherungen werden zurückverschoben.',
+        'fr': 'Les originaux de {count} photos du dernier lot remplacent les résultats. Les copies de sécurité sont replacées.',
+        'es': 'Los originales de {count} fotos del último lote sustituyen a los resultados. Las copias de seguridad vuelven a su sitio.',
+        'it': 'Gli originali di {count} foto dell’ultimo lotto sostituiscono i risultati. Le copie di sicurezza tornano al loro posto.',
+    },
+    'msg_stopping_title': {
+        'ro': 'Se oprește', 'en': 'Stopping', 'de': 'Wird beendet',
+        'fr': 'Arrêt en cours', 'es': 'Deteniendo', 'it': 'Interruzione',
+    },
+    'msg_stopping_body': {
+        'ro': 'Procesarea nu s-a oprit încă. Încearcă din nou într-o clipă.',
+        'en': 'Processing has not stopped yet. Try again in a moment.',
+        'de': 'Die Verarbeitung ist noch nicht beendet. Versuche es gleich noch einmal.',
+        'fr': 'Le traitement n’est pas encore arrêté. Réessayez dans un instant.',
+        'es': 'El procesamiento aún no se ha detenido. Inténtalo de nuevo en un momento.',
+        'it': 'L’elaborazione non è ancora terminata. Riprova tra un istante.',
+    },
+    'about_title': {
+        'ro': 'Despre FX JPEG', 'en': 'About FX JPEG', 'de': 'Über FX JPEG',
+        'fr': 'À propos de FX JPEG', 'es': 'Acerca de FX JPEG', 'it': 'Informazioni su FX JPEG',
+    },
+    'about_version': {
+        'ro': 'Versiunea {version}', 'en': 'Version {version}', 'de': 'Version {version}',
+        'fr': 'Version {version}', 'es': 'Versión {version}', 'it': 'Versione {version}',
+    },
+    'about_description': {
+        'ro': 'Optimizează JPEG-uri pe calculatorul tău: compară variantele, verifică pixelii și păstrează rezultatul cel mai mic. Fără cont, fără upload.',
+        'en': 'Optimizes JPEG files on your computer: compares candidates, checks the pixels and keeps the smallest result. No account, no upload.',
+        'de': 'Optimiert JPEG-Dateien auf deinem Computer: vergleicht Varianten, prüft die Pixel und behält das kleinste Ergebnis. Kein Konto, kein Upload.',
+        'fr': 'Optimise les fichiers JPEG sur votre ordinateur : compare les variantes, vérifie les pixels et garde le résultat le plus léger. Sans compte, sans envoi.',
+        'es': 'Optimiza archivos JPEG en tu equipo: compara variantes, verifica los píxeles y conserva el resultado más pequeño. Sin cuenta, sin subidas.',
+        'it': 'Ottimizza i file JPEG sul tuo computer: confronta le varianti, verifica i pixel e tiene il risultato più piccolo. Nessun account, nessun upload.',
+    },
+    'about_close': {
+        'ro': 'Închide', 'en': 'Close', 'de': 'Schließen',
+        'fr': 'Fermer', 'es': 'Cerrar', 'it': 'Chiudi',
+    },
+    'quit': {
+        'ro': 'Ieși din FX JPEG', 'en': 'Quit FX JPEG', 'de': 'FX JPEG beenden',
+        'fr': 'Quitter FX JPEG', 'es': 'Salir de FX JPEG', 'it': 'Esci da FX JPEG',
+    },
+    'work_reading': {
+        'ro': 'Citesc fotografia', 'en': 'Reading the photo', 'de': 'Lese das Foto',
+        'fr': 'Lecture de la photo', 'es': 'Leyendo la foto', 'it': 'Leggo la foto',
+    },
+    'work_compare': {
+        'ro': 'Compar {label} · {counts}', 'en': 'Comparing {label} · {counts}',
+        'de': 'Vergleiche {label} · {counts}', 'fr': 'Comparaison {label} · {counts}',
+        'es': 'Comparando {label} · {counts}', 'it': 'Confronto {label} · {counts}',
+    },
+    'work_pixels': {
+        'ro': 'Verific pixelii · {label}', 'en': 'Checking pixels · {label}',
+        'de': 'Prüfe Pixel · {label}', 'fr': 'Vérification des pixels · {label}',
+        'es': 'Verificando píxeles · {label}', 'it': 'Verifico i pixel · {label}',
+    },
+    'work_resizing': {
+        'ro': 'Redimensionez și recodez', 'en': 'Resizing and re-encoding',
+        'de': 'Skaliere und kodiere neu', 'fr': 'Redimensionnement et réencodage',
+        'es': 'Redimensionando y recodificando', 'it': 'Ridimensiono e ricodifico',
+    },
+    'work_verifying': {
+        'ro': 'Verific rezultatul final', 'en': 'Checking the final result',
+        'de': 'Prüfe das Endergebnis', 'fr': 'Vérification du résultat final',
+        'es': 'Verificando el resultado final', 'it': 'Verifico il risultato finale',
+    },
+    'work_saving': {
+        'ro': 'Salvez rezultatul verificat', 'en': 'Saving the verified result',
+        'de': 'Speichere das geprüfte Ergebnis', 'fr': 'Enregistrement du résultat vérifié',
+        'es': 'Guardando el resultado verificado', 'it': 'Salvo il risultato verificato',
+    },
+    'state_optimized': {
+        'ro': 'Optimizat', 'en': 'Optimized', 'de': 'Optimiert',
+        'fr': 'Optimisé', 'es': 'Optimizado', 'it': 'Ottimizzato',
+    },
+    'state_resized': {
+        'ro': 'Redimensionat', 'en': 'Resized', 'de': 'Skaliert',
+        'fr': 'Redimensionné', 'es': 'Redimensionado', 'it': 'Ridimensionato',
+    },
+    'state_same': {
+        'ro': 'Copie identică', 'en': 'Identical copy', 'de': 'Identische Kopie',
+        'fr': 'Copie identique', 'es': 'Copia idéntica', 'it': 'Copia identica',
+    },
+    'state_already': {
+        'ro': 'Deja optimizat', 'en': 'Already optimized', 'de': 'Bereits optimiert',
+        'fr': 'Déjà optimisé', 'es': 'Ya optimizado', 'it': 'Già ottimizzato',
+    },
+    'state_error': {
+        'ro': 'Eroare', 'en': 'Error', 'de': 'Fehler',
+        'fr': 'Erreur', 'es': 'Error', 'it': 'Errore',
+    },
+    'help': {
+        'ro': 'Ajutor', 'en': 'Help', 'de': 'Hilfe',
+        'fr': 'Aide', 'es': 'Ayuda', 'it': 'Aiuto',
+    },
+    'help_guide': {
+        'ro': 'Ghid de utilizare', 'en': 'User guide', 'de': 'Anleitung',
+        'fr': 'Guide d’utilisation', 'es': 'Guía de uso', 'it': 'Guida all’uso',
+    },
+    'help_intro': {
+        'ro': 'FX JPEG optimizează fotografiile direct pe calculator. Fără cont, fără încărcare.',
+        'en': 'FX JPEG optimises your photos on your computer. No account, no upload.',
+        'de': 'FX JPEG optimiert deine Fotos direkt auf deinem Computer. Kein Konto, kein Upload.',
+        'fr': 'FX JPEG optimise vos photos sur votre ordinateur. Sans compte, sans envoi.',
+        'es': 'FX JPEG optimiza tus fotos en tu equipo. Sin cuenta, sin subir nada.',
+        'it': 'FX JPEG ottimizza le foto sul tuo computer. Nessun account, nessun caricamento.',
+    },
+    'help_steps': {
+        'ro': ('1. Adaugă fotografii sau un folder întreg.\n'
+               '2. Alege compresia: fără pierderi, vizual sau fișier mic.\n'
+               '3. Spune unde se salvează rezultatele.\n'
+               '4. Opțional, redimensionează la o latură maximă.\n'
+               '5. Apasă Optimizează. Poți opri sau anula oricând.'),
+        'en': ('1. Add photos or a whole folder.\n'
+               '2. Pick the compression: lossless, visual or small file.\n'
+               '3. Choose where the results are saved.\n'
+               '4. Optionally resize to a maximum edge.\n'
+               '5. Press Optimise. You can stop or undo at any time.'),
+        'de': ('1. Fotos oder einen ganzen Ordner hinzufügen.\n'
+               '2. Kompression wählen: verlustfrei, visuell oder kleine Datei.\n'
+               '3. Festlegen, wo die Ergebnisse gespeichert werden.\n'
+               '4. Optional auf eine maximale Kantenlänge skalieren.\n'
+               '5. Auf Optimieren drücken. Jederzeit anhalten oder rückgängig machen.'),
+        'fr': ('1. Ajoutez des photos ou un dossier entier.\n'
+               '2. Choisissez la compression : sans perte, visuelle ou fichier léger.\n'
+               '3. Indiquez où enregistrer les résultats.\n'
+               '4. Facultatif : redimensionnez à un bord maximal.\n'
+               '5. Lancez Optimiser. Vous pouvez arrêter ou annuler à tout moment.'),
+        'es': ('1. Añade fotos o una carpeta completa.\n'
+               '2. Elige la compresión: sin pérdida, visual o archivo pequeño.\n'
+               '3. Indica dónde se guardan los resultados.\n'
+               '4. Opcional: redimensiona a un lado máximo.\n'
+               '5. Pulsa Optimizar. Puedes detener o deshacer en cualquier momento.'),
+        'it': ('1. Aggiungi foto o un’intera cartella.\n'
+               '2. Scegli la compressione: senza perdita, visiva o file piccolo.\n'
+               '3. Indica dove salvare i risultati.\n'
+               '4. Facoltativo: ridimensiona a un lato massimo.\n'
+               '5. Premi Ottimizza. Puoi fermarti o annullare in qualsiasi momento.'),
+    },
+    'help_version_title': {
+        'ro': 'Versiune', 'en': 'Version', 'de': 'Version',
+        'fr': 'Version', 'es': 'Versión', 'it': 'Versione',
+    },
+    'help_updates_body': {
+        'ro': 'Actualizările apar pe pagina de versiuni GitHub, cu instalere pentru macOS, Windows și Linux.',
+        'en': 'Updates appear on the GitHub releases page, with installers for macOS, Windows and Linux.',
+        'de': 'Updates erscheinen auf der GitHub-Release-Seite, mit Installern für macOS, Windows und Linux.',
+        'fr': 'Les mises à jour apparaissent sur la page des versions GitHub, avec des installateurs pour macOS, Windows et Linux.',
+        'es': 'Las actualizaciones aparecen en la página de versiones de GitHub, con instaladores para macOS, Windows y Linux.',
+        'it': 'Gli aggiornamenti compaiono nella pagina delle versioni su GitHub, con installer per macOS, Windows e Linux.',
+    },
+    'help_updates': {
+        'ro': 'Pagina de versiuni', 'en': 'Releases page', 'de': 'Release-Seite',
+        'fr': 'Page des versions', 'es': 'Página de versiones', 'it': 'Pagina delle versioni',
+    },
+    'help_check_updates': {
+        'ro': 'Verifică actualizările', 'en': 'Check for updates',
+        'de': 'Nach Updates suchen', 'fr': 'Rechercher des mises à jour',
+        'es': 'Buscar actualizaciones', 'it': 'Cerca aggiornamenti',
+    },
+    'update_title': {
+        'ro': 'Actualizări', 'en': 'Updates', 'de': 'Updates',
+        'fr': 'Mises à jour', 'es': 'Actualizaciones', 'it': 'Aggiornamenti',
+    },
+    'update_current': {
+        'ro': 'Versiunea instalată: {current}', 'en': 'Installed version: {current}',
+        'de': 'Installierte Version: {current}', 'fr': 'Version installée : {current}',
+        'es': 'Versión instalada: {current}', 'it': 'Versione installata: {current}',
+    },
+    'update_available': {
+        'ro': 'Este disponibilă versiunea {version}.', 'en': 'Version {version} is available.',
+        'de': 'Version {version} ist verfügbar.', 'fr': 'La version {version} est disponible.',
+        'es': 'La versión {version} está disponible.', 'it': 'La versione {version} è disponibile.',
+    },
+    'update_none': {
+        'ro': 'Ai cea mai nouă versiune ({current}).', 'en': 'You have the newest version ({current}).',
+        'de': 'Du hast die neueste Version ({current}).',
+        'fr': 'Vous avez la version la plus récente ({current}).',
+        'es': 'Tienes la versión más reciente ({current}).',
+        'it': 'Hai la versione più recente ({current}).',
+    },
+    'update_unreachable': {
+        'ro': 'Verificarea a eșuat: {error}', 'en': 'The check failed: {error}',
+        'de': 'Die Prüfung ist fehlgeschlagen: {error}',
+        'fr': 'La vérification a échoué : {error}',
+        'es': 'La comprobación falló: {error}',
+        'it': 'La verifica non è riuscita: {error}',
+    },
+    'update_notes': {
+        'ro': 'Ce este nou', 'en': 'What is new', 'de': 'Was ist neu',
+        'fr': 'Nouveautés', 'es': 'Novedades', 'it': 'Novità',
+    },
+    'update_download': {
+        'ro': 'Descarcă și deschide', 'en': 'Download and open',
+        'de': 'Herunterladen und öffnen', 'fr': 'Télécharger et ouvrir',
+        'es': 'Descargar y abrir', 'it': 'Scarica e apri',
+    },
+    'update_page': {
+        'ro': 'Pagina versiunii', 'en': 'Release page', 'de': 'Release-Seite',
+        'fr': 'Page de la version', 'es': 'Página de la versión',
+        'it': 'Pagina della versione',
+    },
+    'update_downloading': {
+        'ro': 'Se descarcă… {percent}%', 'en': 'Downloading… {percent}%',
+        'de': 'Wird heruntergeladen… {percent} %', 'fr': 'Téléchargement… {percent} %',
+        'es': 'Descargando… {percent} %', 'it': 'Download… {percent} %',
+    },
+    'update_ready': {
+        'ro': 'Salvat în {folder}. Instalatorul s-a deschis.',
+        'en': 'Saved to {folder}. The installer was opened.',
+        'de': 'Gespeichert in {folder}. Der Installer wurde geöffnet.',
+        'fr': 'Enregistré dans {folder}. L’installateur a été ouvert.',
+        'es': 'Guardado en {folder}. Se abrió el instalador.',
+        'it': 'Salvato in {folder}. L’installer è stato aperto.',
+    },
+    'update_failed': {
+        'ro': 'Descărcarea a eșuat: {error}', 'en': 'The download failed: {error}',
+        'de': 'Der Download ist fehlgeschlagen: {error}',
+        'fr': 'Le téléchargement a échoué : {error}',
+        'es': 'La descarga falló: {error}', 'it': 'Il download non è riuscito: {error}',
+    },
+    'update_no_asset': {
+        'ro': 'Versiunea {version} nu are un instalator pentru acest sistem.',
+        'en': 'Version {version} has no installer for this system.',
+        'de': 'Version {version} hat keinen Installer für dieses System.',
+        'fr': 'La version {version} n’a pas d’installateur pour ce système.',
+        'es': 'La versión {version} no tiene instalador para este sistema.',
+        'it': 'La versione {version} non ha un installer per questo sistema.',
+    },
+}
+
+_codes = {code for code, _ in LANGUAGES}
+_language = LANGUAGES[0][0]
+
+
+def set_language(code):
+    '''Pick the interface language; unknown codes keep the current one.'''
+    global _language
+    if code in _codes:
+        _language = code
+    return _language
+
+
+def language():
+    return _language
+
+
+def t(key, **values):
+    '''The copy for one key in the current language, with placeholders filled.'''
+    entry = STRINGS.get(key)
+    if entry is None:
+        return key
+    text = entry.get(_language) or entry['ro']
+    return text.format(**values) if values else text
