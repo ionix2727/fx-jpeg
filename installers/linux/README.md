@@ -74,8 +74,11 @@ packaging/linux/package.sh 1.1.0 "dist/FX JPEG"
 - Everything runs locally: no account, no upload, no telemetry.
 - If Qt complains about missing libraries, install:
   ```bash
-  sudo apt-get install libgl1 libegl1 libxkbcommon-x11-0 libdbus-1-3 libfontconfig1
+  sudo apt-get install libgl1 libegl1 libxcb-cursor0 libxkbcommon-x11-0 libdbus-1-3 libfontconfig1
   ```
+  `libxcb-cursor0` is the one people miss: Qt 6.5 and newer refuse to start
+  without it and print `Could not load the Qt platform plugin "xcb"`. The
+  `.deb` depends on it, so `apt install ./FX-JPEG-…deb` handles it.
 - The published build targets **Linux x64** (64-bit Intel/AMD). There is no ARM64
   build; on ARM64, build the application and the two `jpegtran` binaries yourself with
   the steps above.

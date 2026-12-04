@@ -52,7 +52,9 @@ Priority: optional
 Architecture: $ARCH
 Maintainer: FxStudio.ro Team <contact@fxstudio.ro>
 Installed-Size: $SIZE_KB
-Depends: libgl1, libegl1, libxkbcommon-x11-0, libdbus-1-3, libfontconfig1
+# libxcb-cursor0 is required by the Qt 6.5+ xcb platform plugin; without it
+# the app exits with "Could not load the Qt platform plugin xcb".
+Depends: libgl1, libegl1, libxcb-cursor0, libxkbcommon-x11-0, libdbus-1-3, libfontconfig1
 Homepage: https://github.com/ionix2727/fx-jpeg
 Description: Local JPEG optimizer with a verified lossless mode
  FX JPEG compares optimized JPEG variants, decodes each one and keeps the
