@@ -87,7 +87,7 @@ jobs:
 
   release:
     name: Create GitHub Release
-    needs: [build_matrix]
+    needs: build_matrix
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     steps:
@@ -107,8 +107,8 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/gh-action-release@v2
         with:
-          tag_name: v${{ needs.build_matrix.result }}
-          name: "FX JPEG ${{ needs.build_matrix.result }}"
+          tag_name: v1.1.0
+          name: "FX JPEG 1.1.0"
           body: |
             ### What's new
             - New updater system with GitHub release checks
