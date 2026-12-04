@@ -1,98 +1,127 @@
-📸 Despre Aplicație
+# FX JPEG
 
-FX JPEG este o aplicație desktop pentru optimizarea și redimensionarea fotografiilor JPEG. Toate procesările sunt locale — nu există încărcare, cont sau telemetrie. Fotografele rămân pe calculatorul tău.
+![Logo](assets/icon.png width=64)
 
-Modele de Calitate
+## English
 
-Fără pierderi (implicit): Compară originalul cu JPEG Standard optimizat, JPEG Progressive și MozJPEG Progressive. Fiecare variantă este decodată și comparată prin amprenta SHA-256 a pixelilor, modul de culoare, dimensiunile și metadate. Se ține cea mică variantă verificată. Nicio metadată intencională nu este eliminate.
+A desktop application for JPEG optimization and resizing. Processing is local, no account and no upload required.
 
-Calitate vizuală: Recodare progresivă care coboară calitatea cât permite fidelitatea. Calitățile 70, 74, 78, 82, 86, 90 și 95 sunt încercați în ordinea crescătoare și se ține prima variantă diferența față de originalul decodat este cel puțin 40 dB PSNR; dacă niciuna nu atinge pragul, se ține varianta cu fidelitate cea mare. Subsunarea culorii este preluată din original.
+### Oneline Installation
 
-Fișier mic: Aceleași proceduri, cu pragul de fidelitate coborât la 33 dB și calitățile 52, 58, 65, 72, 80, 88 și 95. Rezultatele sunt mult mai mici (de obicei 40–50% la fotografii obișnuite), dar diferențele se pot observa la mărire și pe degradeuri fine.
+#### macOS
+`brew install --cask fxjpeg`   # Or: `python -m pip install -r requirements-dev.txt && python scripts.build.py`
 
-📱 Interfață Utilizator
+#### Windows
+`python -m venv .venv && .venv\Scripts\activate && pip install -r requirements-dev.txt && python scripts.build.py --jpegtran bin\jpegtran.exe --mozjpeg bin\mozjpegtran.exe`
 
-Aplicația are o interfeț temă întunecată cu accenturi verde, structurat astfel:
+#### Linux (Ubuntu/Debian)
+`sudo add-apt-repository ppa:libjpeg-turbo/ppa -y && sudo apt-get update && sudo apt-get install -y cmake build-essential python3-dev && python -m venv .venv && .venv\bin\activate && pip install -r requirements-dev.txt && cmake -S vendor/mozjpeg-4.1.5 -B vendor/mozjpeg-build -DCMAKE_BUILD_TYPE=Release && cmake --build vendor/mozjpeg-build --config Release --target jpegtran-static --parallel 3 && mkdir -p bin && cp vendor/mozjpeg-build/Release/jpegtran-static bin/mozjpegtran && python -m pip install -e .`
 
-Barele Superioare
+### Quality Modes
 
-Bară de titlu: Textul bold "FX JPEG" în verde închis, subtitle "Imagini multe. Spațiu mai puțin!"
-Butoane de acțiune (stânga la dreapta): "+ Alege folderul" (buton verde închis), "Adaugă fotografii" (buton alb cu bordă verde), checkbox "Include subfoldere" (îngadrată verde), "Golește lista" (buton text)
-Zona Principală (împărțită pe două coloane)
+- **Lossless** (default): Compares original with JPEG Standard optimized, JPEG Progressive and MozJPEG Progressive. Each variant is decoded and compared via SHA-256 pixel values, color mode, dimensions and metadata. The smallest verified variant is kept. No intentional metadata is removed.
 
-Coloană stângă (aprox. 2/3 latime): Cardul mari cu bordură ghicelată albă.
+- **Visual quality**: Progressive recoding that lowers quality as much as fidelity allows: qualities 70, 74, 78, 82, 86, 90 and 95 are tried in ascending order and the first variant whose difference from the decoded original is at least 40 dB PSNR is kept; if none qualify, the variant with the highest fidelity is kept. Subsampling is taken from the original (4:2:0 stays 4:2:0, 4:4:4 stays 4:4:4). Fine differences may exist; this is not guaranteed lossless compression. EXIF, ICC profile and XMP are preserved; other metadata may be omitted. Orientation EXIF is applied. Resizing changes pixels, preserves proportions and does not enlarge small images. Photos are processed sequentially to limit memory.
 
-Antet card: "FOTOGRAFII • 0"
-Conținut central: Icon ↓stânga-sus>, textul "Adu fotografiile aici", secundarul "Trage un folder sau fișiere .jpg / .jpeg sau folosește butoanele de mai sus."
-Coloană dreaptă (aprox. 1/3 latime): Cardul alb cu titlul "Setări de export".
+- **Small file**: Same procedure, with the fidelity floor lowered to 33 dB and qualities 52, 58, 65, 72, 80, 88 and 95. Results are much smaller (typically 40–50% for ordinary photos), but differences may be visible at large sizes and on fine gradients. Lossy recoding is kept. Remains an EXIF and ICC profile preserving recoding. Neither mode is a perceptual-quality guarantee.
 
-SECŢIUNE COMPRESIE: Dropdown afișând "Fără pierderi" cu arrow dreapta, text sub: "Aceiași pixeli, fără recodare. Reducerea variază după original."
-SECŢIUNE SALVARE: Dropdown afișând "Păstrează originalele" cu arrow dreapta, text sub: "Copii în 'FX JPEG – Optimizate', lângă fiecare original."
-Opțiune Redimensionează: Quadrată deselectată cu label "Redimensionează".
-Input număr: "2560 px" lângă label "latura lungă" cu arrow-uri.
-Text sub: "Păstrează proporțiile. Nu mărește fotografiile mici."
-Info format: "JPEG → JPEG" și "EXIF și profil de culoare păsărate¹".
-Barele de Susp sens
+If you keep originals, the copies occupy additional space. The total shown represents the reduction of the results compared to the originals, not the actual disk space freed.
 
-Coloane de statistici (stânga la dreapta): "FOTOGRAFII → 0", "DIMENSIUNE INIȚIALĂ → –", "SPAȚIU ECONOMISIT → –"
-Buton CTA mari: "Optimizează fotografiile →" (buton verde închis pe fundal galben-verdiu)
-Jec de progres: Track gri-gofrat cu "0% • 0 / 0 fotografii" pe partea dreaptă
-Mesaj de stare: "Pregătit. Adaugă primele fotografii."
-Bare Inferioare
+### Development
 
-Bară de status (stânga): "Pregătit. Adaugă primele fotografii."
-Bară de credit (stânga): "Credite: FxStudio.co Team fxstudio.ro"
-Bară de link-uri (dreapta): "Cumpără-mi o cafea" cu icone YouTube, Instagram, Facebook
-Meniu de bare
+Requires Python 3.13, macOS 13+ or Windows 10/11 x64, native jpegtran from libjpeg-turbo and native mozjpegtran from MozJPEG 4.1.5. The bundled package includes both engines.
 
-FX JPEG: Despre, Ieșire
-Ajutor: Ghid de utilizare, Verifică actualizări, Pagina de versiuni
-Theme: Auto / Light / Dark toggle
-Language: RO / EN / DE / FR / ES / IT toggle
-Dock macOS
-
-Iconul verde (logo aplicație) în Dock cu butoanele traffic light (rosu/galben/verde) în baia titlului ferestrei
-🛠️ Dezvoltare
-
-Solicită Python 3.13, macOS 13+ sau Windows 10/11 x64, jpegtran nativ din libjpeg-turbo și mozjpegtran nativ din MozJPEG 4.1.5.
-
+```sh
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
+# macOS, if jpegtran is not installed:
+brew install jpeg-turbo
+# Compile MozJPEG per instructions below.
 python main.py
 python -m pytest -q
 python scripts/build.py
-Compilarea MozJPEG
+```
 
+For MozJPEG, download the official source `https://github.com/mozilla/mozjpeg/archive/refs/tags/v4.1.5.tar.gz`, extract it into `vendor/mozjpeg-4.1.5`, then compile on the target system with CMake and a C compiler:
+
+```sh
 cmake -S vendor/mozjpeg-4.1.5 -B vendor/mozjpeg-build -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DENABLE_SHARED=OFF -DENABLE_STATIC=ON -DWITH_SIMD=OFF -DWITH_TURBOJPEG=OFF -DPNG_SUPPORTED=OFF -DCMAKE_BUILD_TYPE=Release
 cmake --build vendor/mozjpeg-build --config Release --target jpegtran-static --parallel 3
 mkdir -p bin
 cp vendor/mozjpeg-build/Release/jpegtran-static bin/mozjpegtran
-Pe Windows, executabilul rezultat este vendor/mozjpeg-build/Release/jpegtran-static.exe; copiază-l ca bin/mozjpegtran.exe.
+```
 
-Pe Windows, activează mediul cu .venv\Scripts\activate, folosește python și pune jpegtran.exe și mozjpegtran.exe în bin/, sau indică-le prin python scripts.build.py --jpegtran C:\path\jpegtran.exe --mozjpeg C:\path\mozjpegtran.exe.
+On Windows, the resulting executable is `vendor/mozjpeg-build/Release/jpegtran-static.exe`; copy it as `bin/mozjpegtran.exe`.
 
-Motorul poate fi compilat static din libjpeg-turbo conform workflow-ului inclus. Nu depinde de Homebrew pe calculatorul destinatar dacă folosești aplicația compilată.
+On Windows, activate the environment with `.venv\Scripts\activate`, use `python` and put `jpegtran.exe` and `mozjpegtran.exe` in `bin/`, or point them with `python scripts.build.py --jpegtran C:\path\jpegtran.exe --mozjpeg C:\path\mozjpegtran.exe`. The engine can be compiled statically from libjpeg-turbo per the included workflow. It does not depend on Homebrew on the recipient computer if you use the compiled application.
 
-📦 Pachete pentru Platforme
+### Packaging
 
-Produce instalatori pentru toate trei S.O.-le principale:
+The `.github/workflows/build.yml` workflow, triggered manually or by a `v*` tag, compiles both static engines, runs tests and produces artifacts for macOS Apple Silicon and Windows x64. The macOS local bundle is in `dist/FX JPEG.app`. Applications are not distributed signed or notarized. For public distribution the owner's certificates and target-device testing are required.
 
-Platform	Tip installer	Comandă
-macOS	DMG + Bundle App	brew install --cask fxjpeg sau build din sursă
-Windows	Inno Setup .exe	Build via python scripts.build.py cu binarii jpegtran/mozjpeg
-Linux	.deb + .tar.gz	apt dependențe de build + script-uri din packaging/
-Resurse
+### Verification
 
-assets/icon-source.png (1024×1024, canal alfa) — sursă pentru toate generațiile de icon
-assets/icon.icns (10 variante, 1024×1024) — format .icns macOS
-assets/icon.ico (7 mărimi) — format .ico Windows
-assets/icon.png (512×512) — icon generic
-assets/interface.png — imagine promotională pentru README
-📜 Licență
+Tests cover pixel and metadata identity in lossless mode, orientation/resize, keeping originals, name collisions, corrupt files, save errors, scanning and UI state. Test data is generated in temporary directories; user photos are not processed at test time.
 
-Vezi NOTICE.md pentru licențele componentelor terțieri (PySide6/LGPL, Pillow/HPND, MozJPEG/BSD-3-Clause, libjpeg-turbo/BSD-3-Clause).
+## Română
 
-📬 Contact
+Aplicație desktop pentru optimizarea și redimensionarea fotografiilor JPEG. Procesarea este locală, fără cont și fără upload.
 
-FxStudio.ro Team — https://www.fxstudio.ro
+### Instalare pe linie de comandă
+
+#### macOS
+`brew install --cask fxjpeg`   # Or: `python -m pip install -r requirements-dev.txt && python scripts.build.py`
+
+#### Windows
+`python -m venv .venv && .venv\Scripts\activate && pip install -r requirements-dev.txt && python scripts.build.py --jpegtran bin\jpegtran.exe --mozjpeg bin\mozjpegtran.exe`
+
+#### Linux (Ubuntu/Debian)
+`sudo add-apt-repository ppa:libjpeg-turbo/ppa -y && sudo apt-get update && sudo apt-get install -y cmake build-essential python3-dev && python -m venv .venv && .venv\bin\activate && pip install -r requirements-dev.txt && cmake -S vendor/mozjpeg-4.1.5 -B vendor/mozjpeg-build -DCMAKE_BUILD_TYPE=Release && cmake --build vendor/mozjpeg-build --config Release --target jpegtran-static --parallel 3 && mkdir -p bin && cp vendor/mozjpeg-build/Release/jpegtran-static bin/mozjpegtran && python -m pip install -e .`
+
+### Moduri de calitate
+
+- **Fără pierderi** (implicit): Compară originalul cu JPEG Standard optimizat, JPEG Progressive și MozJPEG Progressive. Fiecare variantă este decodată și comparată prin amprenta SHA-256 a pixelilor, modul de culoare, dimensiunile și metadate. Se ține cea mică variantă verificată. Nicio metadată intencională nu este eliminate.
+
+- **Calitate vizuală**: Recodare progresivă care coboară calitatea cât permite fidelitatea: se încearcă, în ordine crescătoare, calitățile 70, 74, 78, 82, 86, 90 și 95 și se păstrează prima variantă diferența față de originalul decodat este la PSNR de cel puțin 40 dB; dacă niciuna nu atinge pragul, se păstrează varianta cu fidelitate cea mare. Subsunarea culorii este preluată din original (4:2:0 rămâne 4:2:0, 4:4:4 rămâne 4:4:4). Poate exista diferențe fine; nu reprezintă compresie matematic fără pierderi. Păstrează EXIF, profilul ICC și XMP; alte metadate pot fi omise. Orientarea EXIF este aplicată. Redimensionarea schimbă pixelii, păstrează proporțiile și nu mărește imaginile mici. Fotografiile sunt procesate secvențial pentru a limita memoria.
+
+- **Fișier mic**: Aceleași proceduri, cu pragul de fidelitate coborât la 33 dB și calitățile 52, 58, 65, 72, 80, 88 și 95. Rezultatele sunt mult mai mici (de obicei 40–50% la fotografii obișnuite), dar diferențele se pot observa la mărire și pe degradeuri fine. Rămâne o recodare cu pierderi. Păstrează EXIF și profilul ICC. Niciuna dintre moduri nu este o garanție de calitate percepțională.
+
+Dacă păstrezi originalele, copiile ocupă spațiu suplimentar. Totalul afișat reprezintă reducerea dimensiunii rezultatelor față de originale, nu spațiul efectiv eliberat pe disc.
+
+### Dezvoltare
+
+Necesită Python 3.13, macOS 13+ sau Windows 10/11 x64, jpegtran nativ din libjpeg-turbo și mozjpegtran nativ din MozJPEG 4.1.5. Pachetul compilat include ambele motoare.
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+# macOS, dacă jpegtran nu este instalat:
+brew install jpeg-turbo
+# Compilează și MozJPEG conform instrucțiunilor de mai jos.
+python main.py
+python -m pytest -q
+python scripts/build.py
+```
+
+Pentru MozJPEG, descarcă sursa oficială `https://github.com/mozilla/mozjpeg/archive/refs/tags/v4.1.5.tar.gz`, extrage-o în `vendor/mozjpeg-4.1.5`, poi compilează pe sistemul țintă cu CMake și un compilator C:
+
+```sh
+cmake -S vendor/mozjpeg-4.1.5 -B vendor/mozjpeg-build -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DENABLE_SHARED=OFF -DENABLE_STATIC=ON -DWITH_SIMD=OFF -DWITH_TURBOJPEG=OFF -DPNG_SUPPORTED=OFF -DCMAKE_BUILD_TYPE=Release
+cmake --build vendor/mozjpeg-build --config Release --target jpegtran-static --parallel 3
+mkdir -p bin
+cp vendor/mozjpeg-build/Release/jpegtran-static bin/mozjpegtran
+```
+
+Pe Windows, executabilul rezultat este `vendor/mozjpeg-build/Release/jpegtran-static.exe`; copiază-l ca `bin/mozjpegtran.exe`.
+
+Pe Windows, activează mediul cu `.venv\Scripts\activate`, folosește `python` și pune `jpegtran.exe` și `mozjpegtran.exe` în `bin/`, sau indică-le prin `python scripts.build.py --jpegtran C:\cale\jpegtran.exe --mozjpeg C:\cale\mozjpegtran.exe`. Motorul poate fi compilat static din libjpeg-turbo conform workflow-ului inclus. Nu depinde de Homebrew pe calculatorul destinatar dacă folosești aplicația compilată.
+
+### Pachete
+
+Workflow-ul `.github/workflows/build.yml`, pornit manual sau printr-un tag `v*`, compilează ambele motoare statice, rulează testele și produce artefacte pentru macOS Apple Silicon și Windows x64. Aplicația locală macOS este în `dist/FX JPEG.app`. Aplicațiile nu sunt distribuite semnate sau notarizate. Pentru distribuție publică sunt necesare certificatul proprietarului și testarea pe calculatoarele țintă. Windows și Mac Intel nu sunt validate prin rulare pe acest Mac.
+
+### Verificări
+
+Testele acoperă identitatea pixelilor și metadatelor în modul lossless, orientarea/resize, păstrarea originalelor, coliziuni de nume, fișiere corupte, eșec la salvare, scanare și starea interfeței. Datele de probă sunt generate în directeare temporare; fotografiile utilizatorului nu sunt procesate la testare.
