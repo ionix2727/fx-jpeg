@@ -80,8 +80,8 @@ def test_total_gb_excludes_errors_and_progress_resets(tmp_path):
     window.on_result(0, Result(good, good, 3_000_000_000, 1_500_000_000, 'Optimizat'))
     window.on_result(1, Result(bad, None, 1_000_000_000, 0, 'Eroare', 'failed'))
     window.on_complete()
-    assert window.saved.text() == '1.50 GB'
-    assert window.completion.text() == 'Total economisit: 1.50 GB · 50.0% · fotografii reușite: 1'
+    assert window.saved.text() == '1,50 GB'
+    assert window.completion.text() == 'Total economisit: 1,50 GB · 50,0% · fotografii reușite: 1'
     window.clear_files()
     assert window.progress.value() == 0
     assert window.completion.isHidden()
@@ -98,7 +98,7 @@ def test_stopped_batch_reports_only_completed_files(tmp_path):
     window.on_complete()
     assert window.progress.value() < window.progress.maximum()
     assert window.status.text().startswith('Oprit')
-    assert '3.00 MB' in window.completion.text()
+    assert '3,00 MB' in window.completion.text()
     window.close()
 
 
@@ -522,7 +522,7 @@ def test_a_photo_being_processed_says_so_in_its_row(tmp_path):
     window.choose_language('ro')
     window.on_result(1, Result(paths[1], paths[1], 1_000_000, 560_000, 'Optimizat'))
     assert window.table.item(1, 3).text() == 'Optimizat'
-    assert window.table.item(1, 2).text() == '560.0 KB · −44%'
+    assert window.table.item(1, 2).text() == '560,0 KB · −44%'
     window.on_progress(1, 0.9, 'Salvez rezultatul verificat')  # a late signal changes nothing
     assert window.table.item(1, 3).text() == 'Optimizat'
     window.close()
@@ -553,3 +553,63 @@ def test_finishing_adds_no_height_and_signals_a_background_window(tmp_path, monk
     assert window.completion.isVisible() and window.table.height() == height
     assert alerted == [1]
     window.close()
+
+
+def test_numbers_use_the_decimal_mark_of_the_language():
+    from fxjpeg.app import savings_text, size_text
+    from fxjpeg.i18n import set_language
+    for code, expected in (('ro', '13,5 MB'), ('de', '13,5 MB'), ('en', '13.5 MB')):
+        set_language(code)
+        assert size_text(13_500_000) == expected
+    set_language('ro')
+    assert savings_text(1_500_000_000) == '1,50 GB' and size_text(6) == '6 B'
+
+
+@pytest.mark.parametrize('raw,romanian,english', [
+    ('Fișierul nu este un JPEG valid.', 'Nu este un JPEG valid', 'Not a valid JPEG'),
+    ("cannot identify image file '/x/a.jpg'", 'Nu este un JPEG valid', 'Not a valid JPEG'),
+    ('Nicio variantă nu a trecut verificarea. MozJPEG: boom', 'Rezultatul n-a trecut verificarea', 'The result failed verification'),
+    ('[Errno 28] No space left on device', 'Disc plin', 'The disk is full'),
+    ('something nobody expected', 'Eroare', 'Error')])
+def test_errors_are_shown_in_the_chosen_language(tmp_path, monkeypatch, raw, romanian, english):
+    from fxjpeg.engine import Result
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    path = tmp_path / 'a.jpg'
+    window.scanned([path])
+    window.on_result(0, Result(path, None, 10, 10, 'Eroare', raw))
+    assert window.table.item(0, 3).text() == romanian
+    window.choose_language('en')
+    assert window.table.item(0, 3).text() == english
+    shown = []
+    monkeypatch.setattr('fxjpeg.app.QMessageBox.warning', lambda *args: shown.append(args[2]))
+    window.open_item(window.table.item(0, 3))
+    assert english in shown[0] and raw in shown[0]  # the technical detail is still there
+    window.choose_language('ro')
+    window.close()
+
+
+def test_finishing_a_lossy_batch_no_longer_claims_metadata_is_dropped(tmp_path):
+    from fxjpeg.engine import Result
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    path = tmp_path / 'a.jpg'
+    window.scanned([path])
+    window.on_result(0, Result(path, path, 100, 50, 'Optimizat'))
+    window.on_complete()
+    assert 'metadate' not in window.status.text()
+    window.close()
+
+
+@pytest.mark.parametrize('surface', ['canvas', 'surface'])
+def test_links_are_readable_in_both_themes(surface):
+    from fxjpeg.app import DARK, LIGHT
+
+    def luminance(colour):
+        parts = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        parts = [p / 12.92 if p <= 0.04045 else ((p + 0.055) / 1.055) ** 2.4 for p in parts]
+        return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+
+    for palette in (LIGHT, DARK):
+        high, low = sorted((luminance(palette['link']), luminance(palette[surface])), reverse=True)
+        assert (high + 0.05) / (low + 0.05) >= 4.5, palette['link']

@@ -21,12 +21,18 @@ from .i18n import LANGUAGES, language, set_language, t
 from .macapp import blend_titlebar, set_app_name, set_bundle_info, set_dark_appearance
 
 
+def number(value, digits):
+    """The decimal mark of the interface language: only English uses a point."""
+    text = f'{value:.{digits}f}'
+    return text if language() == 'en' else text.replace('.', ',')
+
+
 def size_text(value):
     sign = '−' if value < 0 else ''
     value = abs(value)
     for unit in ('B', 'KB', 'MB', 'GB'):
         if value < 1000 or unit == 'GB':
-            return f'{sign}{value:.1f} {unit}' if unit != 'B' else f'{sign}{value} B'
+            return f'{sign}{number(value, 1)} {unit}' if unit != 'B' else f'{sign}{value} B'
         value /= 1000
 
 
@@ -34,10 +40,10 @@ def savings_text(value):
     sign = '−' if value < 0 else ''
     amount = abs(value)
     if amount >= 1_000_000_000:
-        return f'{sign}{amount / 1_000_000_000:.2f} GB'
+        return f'{sign}{number(amount / 1_000_000_000, 2)} GB'
     if 0 < amount < 10_000:
         return f'{sign}{amount / 1_000_000:.4f} MB'
-    return f'{sign}{amount / 1_000_000:.2f} MB'
+    return f'{sign}{number(amount / 1_000_000, 2)} MB'
 
 
 WEBSITE_URL = 'https://www.fxstudio.ro'
@@ -64,6 +70,40 @@ RESULT_KEYS = {
     'Deja optimizat — încearcă Vizual': 'state_try_visual',
     'Eroare': 'state_error',
 }
+
+
+# The engine and the libraries under it report in Romanian or English.
+ERROR_KEYS = (
+    ('Fișierul nu este un JPEG valid', 'err_not_jpeg'),
+    ('cannot identify image file', 'err_not_jpeg'),
+    ('image file is truncated', 'err_not_jpeg'),
+    ('Nicio variantă', 'err_verify'),
+    ('Pixelii sau metadatele', 'err_verify'),
+    ('Verificarea rezultatului', 'err_verify'),
+    ('Rezultatul final nu este identic', 'err_verify'),
+    ('Originalul a fost modificat', 'err_changed'),
+    ('fotografia a fost modificată', 'err_changed'),
+    ('Copia de siguranță', 'err_backup'),
+    ('copia de siguranță', 'err_backup'),
+    ('Lipsește motorul', 'err_engine'),
+    ('Latura maximă', 'err_edge'),
+    ('Redimensionarea necesită', 'err_edge'),
+    ('Metadatele fotografiei', 'err_metadata'),
+    ('Nu am putut rezerva', 'err_name'),
+    ('Legăturile simbolice', 'err_symlink'),
+    ('[Errno 28]', 'err_disk_full'),
+    ('[Errno 13]', 'err_permission'),
+    ('[WinError 5]', 'err_permission'),
+    ('[Errno 2]', 'err_missing'),
+)
+
+
+def error_text(message):
+    """A short reason in the interface language; unknown messages are just 'Error'."""
+    for start, key in ERROR_KEYS:
+        if message.startswith(start):
+            return t(key)
+    return t('state_error')
 
 
 def status_text(status):
@@ -391,6 +431,7 @@ LIGHT = {
     'primary_off_text': '#F2F6F4',
     'tip_bg': '#111C18',
     'tip_text': '#FFFFFF',
+    'link': '#0F766E',
     'track': '#E7EBE7',
     'scroll_hover': '#AEB9B1',
 }
@@ -415,6 +456,7 @@ DARK = {
     'primary_off_text': '#84938B',
     'tip_bg': '#E8EEEA',
     'tip_text': '#111C18',
+    'link': '#2DD4BF',
     'track': '#28312C',
     'scroll_hover': '#54635B',
 }
@@ -475,8 +517,8 @@ QScrollBar::handle:vertical {{ background: {line_strong}; border-radius: 4px; mi
 QScrollBar::handle:vertical:hover {{ background: {scroll_hover}; }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}
-QPushButton#link {{ background: transparent; border: 0; color: {primary}; padding: 2px 3px; font-size: 11px; font-weight: 600; }}
-QPushButton#link:hover {{ color: {primary_hover}; }}
+QPushButton#link {{ background: transparent; border: 0; color: {link}; padding: 2px 3px; font-size: 11px; font-weight: 600; }}
+QPushButton#link:hover {{ color: {ink}; }}
 QPushButton#link:focus {{ border: 1px solid {primary}; border-radius: 4px; }}
 QPushButton#coffee {{ background: {surface}; border: 1px solid {line_strong}; border-radius: 7px; color: {ink_soft}; padding: 4px 10px; font-size: 11px; font-weight: 600; }}
 QPushButton#coffee:hover {{ border-color: {primary}; background: {soft}; color: {ink}; }}
@@ -1317,7 +1359,8 @@ class Window(QMainWindow):
             if item is None:
                 continue
             if row in self.results:
-                item.setText(status_text(self.results[row].status))
+                result = self.results[row]
+                item.setText(error_text(result.error) if result.error else status_text(result.status))
             elif row in self.working:
                 item.setText(work_text(self.working[row]))
             else:
@@ -1593,7 +1636,7 @@ class Window(QMainWindow):
                 size += f' · {"−" if change < 0 else "+"}{abs(change)}%'
         self.table.item(row, 2).setText(size)
         item = self.table.item(row, 3)
-        item.setText(status_text(result.status))
+        item.setText(error_text(result.error) if result.error else status_text(result.status))
         item.setForeground(QColor(PALETTE['danger'] if result.error else PALETTE['ok']))
         item.setToolTip(result.error or str(result.output))
         self.show_progress(row, 1.0)
@@ -1614,7 +1657,7 @@ class Window(QMainWindow):
         saved = sum(r.before - r.after for r in successful)
         percent = 100 * saved / before if before else 0
         key = 'completion_saved' if saved >= 0 else 'completion_growth'
-        return t(key, amount=savings_text(abs(saved)), percent=f'{abs(percent):.1f}',
+        return t(key, amount=savings_text(abs(saved)), percent=number(abs(percent), 1),
                  count=len(successful))
 
     def on_complete(self):
@@ -1629,7 +1672,6 @@ class Window(QMainWindow):
         self.completion.setText(self.completion_text())
         self.completion.show()
         self.set_status('status_stopped' if stopped else 'status_done',
-                        extra=None if self.mode.value() == 0 else 'status_metadata',
                         done=len(self.results), errors=errors)
         self.reveal.setVisible(any(r.output for r in self.results.values()))
         replaced = [r for _, r in sorted(self.results.items()) if r.backup]
@@ -1654,7 +1696,8 @@ class Window(QMainWindow):
         self.refresh()
         message = t('status_restored', restored=restored)
         if problems:
-            message += '. ' + '; '.join(problems)
+            named = (problem.partition(': ') for problem in problems)
+            message += '. ' + '; '.join(f'{name}: {error_text(reason)}' for name, _, reason in named)
         self._status = (None, {}, None)
         self.status.setText(message + '.')
 
@@ -1669,7 +1712,8 @@ class Window(QMainWindow):
         result = self.results.get(row)
         if result is not None:
             if result.error:
-                QMessageBox.warning(self, result.source.name, result.error)
+                QMessageBox.warning(self, result.source.name,
+                                    f'{error_text(result.error)}\n\n{result.error}')
             elif result.output:
                 QDesktopServices.openUrl(QUrl.fromLocalFile(str(result.output)))
 
