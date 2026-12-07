@@ -1,8 +1,9 @@
 import hashlib
 import os
+import tempfile
 import time
 import pytest
-from PIL import Image, ImageCms
+from PIL import Image, ImageCms, JpegImagePlugin
 from fxjpeg.engine import Options, process, discover, OUTPUT_FOLDER, jpegtran_path
 
 
@@ -228,50 +229,98 @@ def test_appledouble_files_are_not_photos(photo):
     assert discover([photo.parent]) == [photo]
 
 
-def test_visual_mode_shrinks_within_a_measured_fidelity_floor(tmp_path):
-    import fxjpeg.engine as engine
-    from PIL import ImageDraw
-    source = tmp_path / 'mare.jpg'
-    image = Image.new('RGB', (1600, 1100))
-    draw = ImageDraw.Draw(image)
-    for y in range(0, 1100, 6):
-        draw.line([(0, y), (1600, y)], fill=(60 + y % 160, 90 + y % 120, 140))
-    for i in range(40):
-        x, y = 40 + i * 37, 30 + i * 23
-        draw.ellipse([x, y, x + 260, y + 200], fill=(200 - i * 4, 120 + i, 90))
-    image.save(source, 'JPEG', quality=95, subsampling=0, progressive=True)
-    result = process(source, Options(mode='visual'))
+@pytest.mark.parametrize('mode', ['visual', 'compact'])
+def test_lossy_output_is_baseline_420_with_metadata(photo, mode):
+    result = process(photo, Options(mode=mode))
     assert not result.error, result.error
-    assert result.after < result.before * 0.75, (result.before, result.after)
-    with Image.open(source) as before, Image.open(result.output) as after:
-        before.load()
-        after.load()
-        assert engine._psnr(before, after) >= engine.VISUAL_PSNR_FLOOR
+    assert result.after < result.before
+    with Image.open(result.output) as image:
+        assert not image.info.get('progressive')
+        assert JpegImagePlugin.get_sampling(image) == 2
+        assert image.size == (480, 720) and image.getexif().get(274, 1) == 1
+        assert image.getexif()[271] == 'FX Camera' and image.info['icc_profile']
 
 
-def test_compact_mode_shrinks_further_than_visual(tmp_path):
-    import shutil
+def test_lossy_keeps_camera_and_gps_blocks(tmp_path):
+    path = tmp_path / 'gps.jpg'
+    exif = Image.Exif()
+    exif[274] = 6
+    exif[34665] = {33434: 0.5}
+    exif[34853] = {1: 'N'}
+    Image.effect_noise((600, 400), 40).convert('RGB').save(path, quality=98, exif=exif)
+    result = process(path, Options(mode='visual'))
+    assert not result.error, result.error
+    with Image.open(result.output) as image:
+        assert image.getexif().get_ifd(34665)[33434] == 0.5
+        assert image.getexif().get_ifd(34853)[1] == 'N'
+
+
+def test_compact_is_smaller_than_visual(photo):
+    assert process(photo, Options(mode='compact')).after < process(photo, Options(mode='visual')).after
+
+
+def test_orientation_in_xmp_is_not_applied_twice(tmp_path):
+    path = tmp_path / 'telefon.jpg'
+    exif = Image.Exif()
+    exif[274] = 6
+    Image.effect_noise((600, 400), 40).convert('RGB').save(
+        path, quality=98, exif=exif, xmp=b'<x:xmpmeta tiff:Orientation="6"></x:xmpmeta>')
+    result = process(path, Options(mode='visual'))
+    assert not result.error, result.error
+    with Image.open(result.output) as image:
+        assert image.size == (400, 600)
+        assert b'Orientation="6"' not in image.info.get('xmp', b'')
+
+
+@pytest.mark.parametrize('source_mode,expected', [('CMYK', 'RGB'), ('L', 'L')])
+def test_lossy_cmyk_and_grayscale(tmp_path, source_mode, expected):
+    path = tmp_path / 'a.jpg'
+    Image.effect_noise((320, 240), 40).convert(source_mode).save(path, quality=100)
+    result = process(path, Options(mode='visual'))
+    assert not result.error, result.error
+    with Image.open(result.output) as image:
+        assert image.mode == expected
+
+
+def test_no_pixel_copy_survives_a_failed_encode(photo, monkeypatch, tmp_path):
     import fxjpeg.engine as engine
-    from PIL import ImageDraw
-    source = tmp_path / 'textura.jpg'
-    image = Image.new('RGB', (1600, 1100))
-    draw = ImageDraw.Draw(image)
-    for y in range(0, 1100, 5):
-        draw.line([(0, y), (1600, y)], fill=(70 + y % 140, 100 + y % 100, 130))
-    for i in range(60):
-        draw.line([(i * 26, 0), (1600 - i * 20, 1100)], fill=(i * 4, 200 - i * 2, 80))
-    image.save(source, 'JPEG', quality=92, subsampling=2, progressive=True)
-    twin = tmp_path / 'textura-copie.jpg'
-    shutil.copyfile(source, twin)
-    visual = process(source, Options(mode='visual'))
-    compact = process(twin, Options(mode='compact'))
-    assert not visual.error, visual.error
-    assert not compact.error, compact.error
-    assert compact.after < visual.after, (visual.after, compact.after)
-    with Image.open(twin) as before, Image.open(compact.output) as after:
-        before.load()
-        after.load()
-        assert engine._psnr(before, after) >= engine.COMPACT_PSNR_FLOOR
+    work = tmp_path / 'tmp'
+    work.mkdir()
+    monkeypatch.setattr(tempfile, 'tempdir', str(work))
+    used = []
+
+    def fail(command, source, *args, **kwargs):
+        used.append(source)
+        raise OSError('encoder crashed')
+
+    monkeypatch.setattr(engine, '_run_variant', fail)
+    assert process(photo, Options(mode='visual')).error
+    assert used and used[0].parent.parent == work
+    assert not list(work.iterdir())
+
+
+@pytest.mark.parametrize('mode', ['visual', 'compact'])
+def test_lossy_with_diacritics_in_temp_folder(photo, monkeypatch, tmp_path, mode):
+    work = tmp_path / 'Ionuț Ștefan'
+    work.mkdir()
+    monkeypatch.setattr(tempfile, 'tempdir', str(work))
+    result = process(photo, Options(mode=mode))
+    assert not result.error, result.error
+
+
+def test_abandoned_pixel_folders_are_removed(photo, monkeypatch, tmp_path):
+    work = tmp_path / 'tmp'
+    work.mkdir()
+    monkeypatch.setattr(tempfile, 'tempdir', str(work))
+    stale, fresh, other = work / '.fxjpeg-old', work / '.fxjpeg-new', work / 'altceva'
+    for folder in (stale, fresh, other):
+        folder.mkdir()
+        (folder / 'pixels.ppm').write_bytes(b'x')
+    old = time.time() - 7200
+    for folder in (stale, other):
+        os.utime(folder, (old, old))
+    discover([photo.parent / 'nothing-here'])
+    assert not stale.exists() and fresh.is_dir() and other.is_dir()
 
 
 def shrinking_photo(tmp_path):

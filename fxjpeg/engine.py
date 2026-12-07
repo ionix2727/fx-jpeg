@@ -8,10 +8,8 @@ import subprocess
 import sys
 import tempfile
 import time
-from io import BytesIO
-import math
-from PIL import Image, ImageOps, ImageChops, ImageStat, JpegImagePlugin
-from .lossy import TEMP_PREFIX
+from PIL import Image
+from .lossy import TEMP_PREFIX, clean_stale_workdirs, encode_lossy
 
 OUTPUT_FOLDER = 'FX JPEG — Optimizate'
 # Replace mode keeps the original here until the batch is undone or deleted.
@@ -19,16 +17,6 @@ BACKUP_FOLDER = 'FX JPEG — Originale'
 EXTENSIONS = {'.jpg', '.jpeg'}
 # Old enough that a temp still owned by a live run is never removed.
 TEMP_MAX_AGE = 3600
-# Visual mode shrinks as far as it can while keeping this fidelity, measured as
-# PSNR against the decoded source so chroma layout and detail stay faithful.
-VISUAL_PSNR_FLOOR = 40.0
-COMPACT_PSNR_FLOOR = 33.0
-VISUAL_QUALITIES = (70, 74, 78, 82, 86, 90, 95)
-COMPACT_QUALITIES = (52, 58, 65, 72, 80, 88, 95)
-VISUAL_PRESETS = {'visual': (VISUAL_PSNR_FLOOR, VISUAL_QUALITIES),
-                  'compact': (COMPACT_PSNR_FLOOR, COMPACT_QUALITIES)}
-
-
 @dataclass(frozen=True)
 class Options:
     replace: bool = False
@@ -123,45 +111,18 @@ def _image_signature(image):
     return image.mode, image.size, digest.digest(), markers, jfif
 
 
-def _psnr(reference, candidate):
-    '''Peak signal-to-noise ratio of a re-encode against the decoded source.'''
-    reference, candidate = reference.convert('RGB'), candidate.convert('RGB')
-    if reference.size != candidate.size:
-        return 0.0
-    stats = ImageStat.Stat(ImageChops.difference(reference, candidate))
-    mse = sum(value * value for value in stats.rms) / len(stats.rms)
-    return 10 * math.log10(255 ** 2 / mse) if mse > 0 else 99.0
-
-
-def _encode_visual(image, info, exif, subsampling, qualities=VISUAL_QUALITIES, floor=VISUAL_PSNR_FLOOR):
-    '''Smallest re-encode that stays at or above the fidelity floor, else the best one.'''
-    best = None
-    for quality in qualities:
-        buffer = BytesIO()
-        image.save(buffer, 'JPEG', quality=quality, subsampling=subsampling, optimize=True,
-                   progressive=True, exif=exif.tobytes(),
-                   icc_profile=info.get('icc_profile'), xmp=info.get('xmp', b''))
-        data = buffer.getvalue()
-        with Image.open(BytesIO(data)) as check:
-            score = _psnr(image, check)
-        best = data
-        if score >= floor:
-            return data
-    return best
-
-
 def _check(cancelled):
     if cancelled is not None and cancelled():
         raise Cancelled('Operațiunea a fost oprită.')
 
 
-def _run_variant(command, source, target, cancelled=None):
+def _run_variant(command, source, target, cancelled=None, cwd=None):
     flags = subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' else 0
     # Streams also support Unicode paths with Windows jpegtran builds; stderr goes
     # to an unnamed file so a polling parent can never deadlock on a full pipe.
     with source.open('rb') as input_file, target.open('wb') as output_file, tempfile.TemporaryFile() as errors:
         child = subprocess.Popen(command, stdin=input_file, stdout=output_file,
-                                 stderr=errors, creationflags=flags)
+                                 stderr=errors, creationflags=flags, cwd=cwd)
         deadline = time.monotonic() + 300
         try:
             while child.poll() is None:
@@ -225,6 +186,7 @@ def _remove_stale_temp(path):
 
 
 def discover(paths, recursive=True):
+    clean_stale_workdirs(TEMP_MAX_AGE)
     files, seen = [], set()
     for raw in paths:
         path = Path(raw)
@@ -353,38 +315,23 @@ def process(source, options, progress=None, cancelled=None):
         fd, name = tempfile.mkstemp(prefix=TEMP_PREFIX, suffix='.jpg', dir=source.parent)
         os.close(fd)
         temp = Path(name)
-        resized = False
+        resized, reencoded, expected_size = False, False, original_size
         _check(cancelled)
         if options.mode == 'lossless':
             _optimize_lossless(source, temp, signature, report, cancelled)
         else:
-            report(0.2, 'Redimensionez și recodez')
-            with Image.open(source) as image:
-                info = image.info.copy()
-                sampling = JpegImagePlugin.get_sampling(image)
-                image = ImageOps.exif_transpose(image)
-                old_size = image.size
-                if options.max_edge:
-                    image.thumbnail((options.max_edge, options.max_edge), Image.Resampling.LANCZOS)
-                resized = image.size != old_size
-                if image.mode not in ('RGB', 'L', 'CMYK'):
-                    image = image.convert('RGB')
-                exif = image.getexif()
-                # Remove stale embedded thumbnails and dimension fields after resizing.
-                if resized:
-                    for tag in (256, 257, 40962, 40963):
-                        if tag in exif:
-                            del exif[tag]
-                    if 34665 in exif:
-                        nested = exif.get_ifd(34665)
-                        nested[40962], nested[40963] = image.size
-                subsampling = sampling if image.mode == 'RGB' and sampling in (0, 1, 2) else 0
-                floor, qualities = VISUAL_PRESETS[options.mode]
-                temp.write_bytes(_encode_visual(image, info, exif, subsampling, qualities, floor))
+            encoder = cjpegli_path()
+            if not encoder:
+                raise RuntimeError('Lipsește motorul de optimizare. Reinstalează aplicația.')
+            resized, reencoded, expected_size = encode_lossy(
+                source, temp, options.mode, options.max_edge, report, cancelled, _run_variant, encoder)
         report(0.92, 'Verific rezultatul final')
         with Image.open(temp) as check:
             check.load()
             if check.format != 'JPEG' or (options.mode == 'lossless' and check.size != original_size):
+                raise RuntimeError('Verificarea rezultatului a eșuat.')
+            # TVs reject large progressive files, so a re-encode must come out sequential.
+            if reencoded and (check.info.get('progressive') or check.size != expected_size):
                 raise RuntimeError('Verificarea rezultatului a eșuat.')
             if options.mode == 'lossless' and _image_signature(check) != signature:
                 raise RuntimeError('Rezultatul final nu este identic cu originalul.')
