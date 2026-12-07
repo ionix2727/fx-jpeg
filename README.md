@@ -44,7 +44,7 @@ Four levels, left to right on the slider. Every result is a `.jpg`, and it is ne
 
 - **Lossless**: MozJPEG rewrites the file without touching the pixels; the result is verified by SHA-256 of the pixels, colour mode, dimensions and metadata. The gain is small (often a few percent, nothing for files already optimized). The output is progressive, and **some TVs cannot open large progressive files**.
 - **Imperceptible**: each photo is encoded with jpegli and measured with SSIMULACRA2, and the smallest result that still scores 85 or more is kept. On the metric's own scale, 85 means indistinguishable from the original when flipping between them at 100%. It is the slowest level and needs up to a few gigabytes of memory; the number of photos measured at once follows the installed RAM. A photo too large to measure on the computer is encoded at a conservative fixed setting instead.
-- **Visual quality** (default): jpegli at distance 1.5, one pass.
+- **Visual** (default): jpegli at distance 1.5, one pass.
 - **Small file**: jpegli at distance 2.5, one pass. Differences show when zoomed in.
 
 The three lossy levels write baseline (sequential) 4:2:0 JPEG, which TVs and older viewers expect. They apply the EXIF orientation, convert CMYK to sRGB, and write back EXIF, the ICC profile, XMP and the IPTC block (credits, captions). Other metadata, including embedded thumbnails and comments, is dropped. Resizing preserves proportions and never enlarges. Several photos are processed at once.
@@ -139,7 +139,7 @@ Patru trepte, de la stânga la dreapta pe cursor. Fiecare rezultat este un `.jpg
 
 - **Fără pierderi**: MozJPEG rescrie fișierul fără să atingă pixelii; rezultatul e verificat prin SHA-256 al pixelilor, modul de culoare, dimensiuni și metadate. Câștigul e mic (de obicei câteva procente, nimic la fișierele deja optimizate). Ieșirea este progresivă, iar **unele televizoare nu deschid fișiere progresive mari**.
 - **Imperceptibil**: fiecare fotografie e codată cu jpegli și măsurată cu SSIMULACRA2, iar cel mai mic rezultat cu scor de cel puțin 85 e păstrat. Pe scara metricii, 85 înseamnă că nu deosebești rezultatul de original nici comutând între ele la 100%. E treapta cea mai lentă și cere până la câțiva gigaocteți de memorie; numărul fotografiilor măsurate simultan depinde de RAM. O fotografie prea mare pentru a fi măsurată pe calculator se codează la o setare fixă, prudentă.
-- **Calitate vizuală** (implicit): jpegli la distanța 1.5, o singură codare.
+- **Vizual** (implicit): jpegli la distanța 1.5, o singură codare.
 - **Fișier mic**: jpegli la distanța 2.5, o singură codare. Diferențele se văd la mărire.
 
 Cele trei trepte cu pierderi scriu JPEG baseline (secvențial) 4:2:0, formatul așteptat de televizoare și vizualizatoare mai vechi. Aplică orientarea EXIF, convertesc CMYK în sRGB și rescriu EXIF, profilul ICC, XMP și blocul IPTC (autor, legendă). Alte metadate, inclusiv miniaturile încorporate și comentariile, se pierd. Redimensionarea păstrează proporțiile și nu mărește. Mai multe fotografii sunt procesate simultan.

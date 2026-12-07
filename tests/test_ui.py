@@ -61,8 +61,7 @@ def test_real_batch_progress_and_error(tmp_path):
     assert len(window.results) == 2
     assert window.progress.value() == window.progress.maximum()
     assert window.progress_detail.text() == '100% · 2 / 2 fotografii'
-    assert window.completion.text().startswith('Total economisit:')
-    assert 'MB' in window.completion.text()
+    assert 'mai mici' in window.completion.text() and 'MB' in window.saved.text()
     assert window.results[0].output.is_file()
     assert window.results[1].error
     assert 'erori: 1' in window.status.text()
@@ -81,7 +80,7 @@ def test_total_gb_excludes_errors_and_progress_resets(tmp_path):
     window.on_result(1, Result(bad, None, 1_000_000_000, 0, 'Eroare', 'failed'))
     window.on_complete()
     assert window.saved.text() == '1,50 GB'
-    assert window.completion.text() == 'Total economisit: 1,50 GB · 50,0% · fotografii reușite: 1'
+    assert window.completion.text() == 'Cu 50,0% mai mici · fotografii reușite: 1'
     window.clear_files()
     assert window.progress.value() == 0
     assert window.completion.isHidden()
@@ -98,7 +97,7 @@ def test_stopped_batch_reports_only_completed_files(tmp_path):
     window.on_complete()
     assert window.progress.value() < window.progress.maximum()
     assert window.status.text().startswith('Oprit')
-    assert '3,00 MB' in window.completion.text()
+    assert window.saved.text() == '3,00 MB' and 'Cu 30,0% mai mici' in window.completion.text()
     window.close()
 
 
@@ -613,3 +612,75 @@ def test_links_are_readable_in_both_themes(surface):
     for palette in (LIGHT, DARK):
         high, low = sorted((luminance(palette['link']), luminance(palette[surface])), reverse=True)
         assert (high + 0.05) / (low + 0.05) >= 4.5, palette['link']
+
+
+def test_selected_photos_can_be_removed_without_losing_other_results(tmp_path):
+    from PySide6.QtCore import QItemSelectionModel
+    from fxjpeg.engine import Result
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    paths = [tmp_path / f'{i}.jpg' for i in range(4)]
+    window.scanned(paths)
+    window.on_result(3, Result(paths[3], paths[3], 100, 40, 'Optimizat'))
+    flags = QItemSelectionModel.SelectionFlag.Select | QItemSelectionModel.SelectionFlag.Rows
+    for row in (0, 2):
+        window.table.selectionModel().select(window.table.model().index(row, 0), flags)
+    assert window.remove_action.isEnabled()
+    window.remove_action.trigger()
+    assert window.files == [paths[1], paths[3]] and window.table.rowCount() == 2
+    assert list(window.results) == [1] and window.table.item(1, 0).text() == '3.jpg'
+    assert window.count.text() == '2'
+    window.set_busy(True)
+    window.table.selectRow(0)
+    assert not window.remove_action.isEnabled()
+    window.remove_selected()
+    assert window.table.rowCount() == 2, 'the running batch refers to rows by number'
+    window.set_busy(False)
+    window.close()
+
+
+def test_a_photo_can_be_shown_in_its_folder(tmp_path, monkeypatch):
+    from fxjpeg.engine import Result
+    app = QApplication.instance() or QApplication([])
+    opened = []
+    monkeypatch.setattr('fxjpeg.app.QDesktopServices.openUrl', lambda url: opened.append(url.toLocalFile()))
+    window = Window()
+    path = tmp_path / 'a.jpg'
+    window.scanned([path])
+    window.show_in_folder(0)
+    window.on_result(0, Result(path, tmp_path / 'out' / 'a.jpg', 10, 5, 'Optimizat'))
+    window.show_in_folder(0)
+    assert [p.rstrip('/') for p in opened] == [str(tmp_path), str(tmp_path / 'out')]
+    window.close()
+
+
+def test_every_main_command_is_in_the_menu_with_a_shortcut(tmp_path, monkeypatch):
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    assert window.file_menu.title() == 'Fișier'
+    actions = [action for action in window.file_menu.actions() if not action.isSeparator()]
+    assert [action.text() for action in actions] == [
+        'Adaugă fotografii', 'Alege folder', 'Optimizează', 'Oprește', 'Scoate din listă', 'Golește lista']
+    assert all(action.shortcut().toString() for action in actions[:5])
+    started = []
+    monkeypatch.setattr('fxjpeg.app.Worker.start', lambda worker: started.append(worker))
+    assert not window.start_action.isEnabled() and not window.stop_action.isEnabled()
+    window.scanned([tmp_path / 'a.jpg'])
+    assert window.start_action.isEnabled()
+    window.start_action.trigger()
+    assert started and window.stop_action.isEnabled() and not window.start_action.isEnabled()
+    window.worker = None
+    window.set_busy(False)
+    window.stop.hide()
+    window.choose_language('en')
+    assert window.file_menu.title() == 'File' and window.start_action.text() == 'Optimize'
+    window.choose_language('ro')
+    window.close()
+
+
+def test_long_file_names_keep_their_number_visible():
+    from PySide6.QtCore import Qt
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    assert window.table.textElideMode() == Qt.TextElideMode.ElideMiddle
+    window.close()

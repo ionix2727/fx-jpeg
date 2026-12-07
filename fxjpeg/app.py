@@ -918,11 +918,17 @@ class Window(QMainWindow):
         self.table.verticalHeader().hide()
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.table.setShowGrid(False)
+        # Camera names differ at the end, so cut them in the middle.
+        self.table.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         self.table.setAlternatingRowColors(False)
         self.table.setFrameShape(QFrame.Shape.NoFrame)
         self.table.itemDoubleClicked.connect(self.open_item)
+        self.table.addAction(self.remove_action)
+        self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self.table_menu)
+        self.table.itemSelectionChanged.connect(self.update_actions)
         table_layout.addWidget(self.table, 1)
 
         self.empty = QWidget()
@@ -1097,8 +1103,10 @@ class Window(QMainWindow):
         footer_layout.addLayout(bottom)
         layout.addWidget(footer)
 
+        self.label_actions()
         self.restore_choices()
         self.mode_changed()
+        self.update_actions()
         self.update_destination_note()
         self.apply_theme()
 
@@ -1168,6 +1176,8 @@ class Window(QMainWindow):
         self.quit_action.triggered.connect(self.close)
         menu.addAction(self.quit_action)
 
+        self.build_file_menu()
+
         # Help: the usage guide, and where a newer version comes from.
         self.help_menu = self.menuBar().addMenu(t('help'))
         self.help_action = QAction(t('help_guide'), self)
@@ -1186,6 +1196,68 @@ class Window(QMainWindow):
         self.report_bug_action = QAction(t('help_report_bug'), self)
         self.report_bug_action.triggered.connect(self.report_bug)
         self.help_menu.addAction(self.report_bug_action)
+
+    def build_file_menu(self):
+        """Every command of the window, with its keyboard shortcut."""
+        self.file_menu = self.menuBar().addMenu(t('menu_file'))
+
+        def command(shortcuts, slot):
+            action = QAction(self)
+            action.setShortcuts([QKeySequence(s) for s in shortcuts])
+            action.triggered.connect(slot)
+            self.file_menu.addAction(action)
+            return action
+
+        self.add_files_action = command([QKeySequence.StandardKey.Open], lambda: self.add.click())
+        self.add_folder_action = command(['Ctrl+Shift+O'], lambda: self.folder.click())
+        self.file_menu.addSeparator()
+        self.start_action = command(['Ctrl+Return'], lambda: self.start.click())
+        self.stop_action = command(['Esc'], lambda: self.stop.click())
+        self.file_menu.addSeparator()
+        self.remove_action = command([QKeySequence.StandardKey.Delete, 'Backspace'], lambda: self.remove_selected())
+        # Only while the list has focus: elsewhere these keys edit text.
+        self.remove_action.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
+        self.clear_action = command([], lambda: self.clear.click())
+
+    def label_actions(self):
+        self.file_menu.setTitle(t('menu_file'))
+        for action, text in ((self.add_files_action, t('add').lstrip('+ ')), (self.add_folder_action, t('folder')),
+                             (self.start_action, t('start').rstrip(' →')), (self.stop_action, t('stop')),
+                             (self.remove_action, t('remove')), (self.clear_action, t('clear'))):
+            action.setText(text)
+
+    def update_actions(self):
+        for action in (self.add_files_action, self.add_folder_action, self.clear_action):
+            action.setEnabled(not self.busy)
+        self.start_action.setEnabled(not self.busy and bool(self.files))
+        self.stop_action.setEnabled(self.busy)
+        self.remove_action.setEnabled(not self.busy and bool(self.table.selectionModel().selectedRows()))
+
+    def remove_selected(self):
+        if self.busy:  # the running batch refers to rows by number
+            return
+        for row in sorted({index.row() for index in self.table.selectionModel().selectedRows()}, reverse=True):
+            del self.files[row]
+            self.table.removeRow(row)
+            self.results = {r - (r > row): v for r, v in self.results.items() if r != row}
+            self.fractions = {r - (r > row): v for r, v in self.fractions.items() if r != row}
+        self.update_totals()
+
+    def show_in_folder(self, row):
+        result = self.results.get(row)
+        path = result.output if result and result.output else self.files[row]
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))
+
+    def table_menu(self, position):
+        item = self.table.itemAt(position)
+        if item is None:
+            return
+        if not item.isSelected():
+            self.table.selectRow(item.row())
+        menu = QMenu(self)
+        menu.addAction(t('show_in_folder'), lambda: self.show_in_folder(item.row()))
+        menu.addAction(self.remove_action)
+        menu.exec(self.table.viewport().mapToGlobal(position))
 
     def check_updates(self):
         '''Ask GitHub for the newest release; the answer opens a dialog.'''
@@ -1333,6 +1405,7 @@ class Window(QMainWindow):
         self.compression_label.setText(t('compression'))
         self.mode.setAccessibleName(t('compression'))
         self.mode.retranslate()
+        self.label_actions()
         self.explanation.setText(t(WHY_KEYS[self.mode.value()]))
         self.save_label.setText(t('save'))
         for index, key in enumerate(('dest_keep', 'dest_replace', 'dest_copy')):
@@ -1524,29 +1597,45 @@ class Window(QMainWindow):
         self.completion.hide()
         self.reveal.hide()
         self.table.setRowCount(len(self.files))
-        total = 0
         for row, path in enumerate(self.files):
             try:
                 length = path.stat().st_size
             except OSError:
                 length = 0
-            total += length
             for column, value in enumerate([path.name, size_text(length), '—', t('pending')]):
                 item = QTableWidgetItem(value)
                 item.setToolTip(str(path))
                 self.table.setItem(row, column, item)
             self.table.setRowHeight(row, 38)
+        self.undo.setVisible(bool(self.undoable))
+        self.progress.setRange(0, 1000)
+        self.update_totals()
+
+    def update_totals(self):
+        total = 0
+        for path in self.files:
+            try:
+                total += path.stat().st_size
+            except OSError:
+                pass
+        done = [r for r in self.results.values() if not r.error]
         self.table.setVisible(bool(self.files))
         self.empty.setVisible(not self.files)
         self.queue_label.setText(t('queue', n=len(self.files)))
         self.count.setText(str(len(self.files)))
         self.total.setText(size_text(total) if self.files else '—')
-        self.set_saved('—')
+        if done:
+            self.set_saved(savings_text(sum(r.before - r.after for r in done)), True)
+        else:
+            self.set_saved('—')
+        if not self.results:
+            self.completion.hide()
+            self.progress.setValue(0)
+            self.progress_detail.setText(t('progress', pct=0, done=0, total=len(self.files)))
+        elif not self.completion.isHidden():
+            self.completion.setText(self.completion_text())
         self.start.setEnabled(bool(self.files) and not self.busy)
-        self.undo.setVisible(bool(self.undoable))
-        self.progress.setRange(0, 1000)
-        self.progress.setValue(0)
-        self.progress_detail.setText(t('progress', pct=0, done=0, total=len(self.files)))
+        self.update_actions()
 
     def clear_files(self):
         self.files.clear()
@@ -1560,6 +1649,7 @@ class Window(QMainWindow):
             control.setEnabled(not busy)
         self.start.setEnabled(not busy and bool(self.files))
         self.undo.setEnabled(not busy)
+        self.update_actions()
         if not busy:
             self.mode_changed()
 

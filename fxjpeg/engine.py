@@ -30,7 +30,7 @@ class Options:
         if self.max_edge is not None and not 64 <= self.max_edge <= 30000:
             raise ValueError('Latura maximă trebuie să fie între 64 și 30.000 px.')
         if self.mode == 'lossless' and self.max_edge:
-            raise ValueError('Redimensionarea necesită modul Calitate vizuală.')
+            raise ValueError('Redimensionarea necesită un mod cu pierderi.')
 
 
 @dataclass
