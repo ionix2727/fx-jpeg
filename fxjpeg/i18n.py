@@ -584,6 +584,22 @@ STRINGS = {
         'ro': 'Ieși din FX JPEG', 'en': 'Quit FX JPEG', 'de': 'FX JPEG beenden',
         'fr': 'Quitter FX JPEG', 'es': 'Salir de FX JPEG', 'it': 'Esci da FX JPEG',
     },
+    'eta_seconds': {
+        'ro': 'încă ~{n} s',
+        'en': '~{n} s left',
+        'de': 'noch ~{n} s',
+        'fr': 'encore ~{n} s',
+        'es': 'quedan ~{n} s',
+        'it': 'ancora ~{n} s',
+    },
+    'eta_minutes': {
+        'ro': 'încă ~{n} min',
+        'en': '~{n} min left',
+        'de': 'noch ~{n} min',
+        'fr': 'encore ~{n} min',
+        'es': 'quedan ~{n} min',
+        'it': 'ancora ~{n} min',
+    },
     'work_reading': {
         'ro': 'Citesc fotografia', 'en': 'Reading the photo', 'de': 'Lese das Foto',
         'fr': 'Lecture de la photo', 'es': 'Leyendo la foto', 'it': 'Leggo la foto',

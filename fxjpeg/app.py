@@ -1,8 +1,9 @@
 import os
 import platform
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from math import cos, pi, sin
+from math import ceil, cos, pi, sin
 from pathlib import Path
 from PySide6.QtCore import Qt, QThread, QTimer, Signal, QUrl, QSettings, QPointF, QRectF, QSize
 from PySide6.QtGui import (QAction, QColor, QDesktopServices, QFont, QGuiApplication, QIcon,
@@ -80,6 +81,16 @@ def work_text(label):
     if label.startswith('Verific pixelii · '):
         return t('work_pixels', label=label[len('Verific pixelii · '):])
     return label
+
+
+def eta_text(elapsed, fraction):
+    """Time left, once there is enough of the batch behind to judge from."""
+    if elapsed < 3 or not 0.05 <= fraction < 1:
+        return ''
+    remaining = elapsed * (1 - fraction) / fraction
+    if remaining < 60:
+        return t('eta_seconds', n=round(remaining))
+    return t('eta_minutes', n=ceil(remaining / 60))
 
 
 def social_icon(kind, size=18):
@@ -765,6 +776,8 @@ class Window(QMainWindow):
         self.files, self.undoable = [], []
         # By table row: photos finish in any order.
         self.results, self.fractions = {}, {}
+        self.working = {}  # row -> engine label of a photo being processed
+        self.started, self.eta, self.eta_at = None, '', 0.0
         self.worker = self.scanner = None
         self.busy = False
         self.update_check = None
@@ -856,9 +869,8 @@ class Window(QMainWindow):
         self.table.setHorizontalHeaderLabels([t('col_photo'), t('col_original'), t('col_result'), t('col_state')])
         self.table.setAccessibleName(t('col_photo'))
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        for column in (1, 2):
-            self.table.setColumnWidth(column, 92)
-        self.table.setColumnWidth(3, 125)
+        for column, width in ((1, 84), (2, 130), (3, 160)):
+            self.table.setColumnWidth(column, width)
         self.table.horizontalHeader().setHighlightSections(False)
         self.table.horizontalHeader().setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self.table.verticalHeader().hide()
@@ -1016,16 +1028,17 @@ class Window(QMainWindow):
         progress_row.addWidget(self.progress_detail)
         footer_layout.addLayout(progress_row)
 
-        self.completion = make_label('', 'section')
-        self.completion.setWordWrap(True)
-        self.completion.hide()
-        self.completion.setToolTip(t('completion_saved', amount='0 MB', percent=0, count=0))
-        footer_layout.addWidget(self.completion)
-
+        # The result shares the status row, so finishing a batch never shrinks the list.
         bottom = QHBoxLayout()
         bottom.setSpacing(8)
+        self.completion = make_label('', 'cardTitle')
+        self.completion.setWordWrap(True)
+        self.completion.setFixedHeight(32)
+        self.completion.hide()
+        bottom.addWidget(self.completion, 1)
         self.status = ElidedLabel(t('status_ready'))
         self.status.setObjectName('muted')
+        self.status.setFixedHeight(32)
         bottom.addWidget(self.status, 1)
         self.undo = QPushButton(t('undo'))
         self.undo.setObjectName('quiet')
@@ -1037,6 +1050,8 @@ class Window(QMainWindow):
         self.reveal.clicked.connect(self.open_results)
         self.reveal.hide()
         bottom.addWidget(self.reveal)
+        for button in (self.undo, self.reveal):
+            button.setFixedHeight(32)  # the same as the texts: appearing moves nothing
         footer_layout.addLayout(bottom)
         layout.addWidget(footer)
 
@@ -1299,9 +1314,14 @@ class Window(QMainWindow):
                                        done=len(self.results), total=len(self.files)))
         for row in range(self.table.rowCount()):
             item = self.table.item(row, 3)
-            if item is not None:
-                item.setText(status_text(self.results[row].status)
-                             if row in self.results else t('pending'))
+            if item is None:
+                continue
+            if row in self.results:
+                item.setText(status_text(self.results[row].status))
+            elif row in self.working:
+                item.setText(work_text(self.working[row]))
+            else:
+                item.setText(t('pending'))
         if not self.completion.isHidden():
             self.completion.setText(self.completion_text())
         self.apply_status()
@@ -1364,6 +1384,10 @@ class Window(QMainWindow):
             item = self.table.item(row, 3)
             if item is not None:
                 item.setForeground(QColor(PALETTE['danger'] if result.error else PALETTE['ok']))
+        for row in self.working:
+            item = self.table.item(row, 3)
+            if item is not None:
+                item.setForeground(QColor(PALETTE['muted']))
 
     def mode_changed(self, value=None):
         index = self.mode.value()
@@ -1453,7 +1477,7 @@ class Window(QMainWindow):
             self.set_status('status_none')
 
     def refresh(self):
-        self.results, self.fractions = {}, {}
+        self.results, self.fractions, self.working = {}, {}, {}
         self.completion.hide()
         self.reveal.hide()
         self.table.setRowCount(len(self.files))
@@ -1530,6 +1554,7 @@ class Window(QMainWindow):
         self.progress.setRange(0, 1000)
         self.stop.show()
         self.set_status('status_starting')
+        self.started, self.eta, self.eta_at = time.monotonic(), '', 0.0
         self.worker = Worker(list(self.files), options)
         self.worker.progress.connect(self.on_progress)
         self.worker.item.connect(self.on_result)
@@ -1540,17 +1565,33 @@ class Window(QMainWindow):
         self.fractions[row] = fraction
         value = int(1000 * sum(self.fractions.values()) / max(1, len(self.files)))
         self.progress.setValue(value)
-        self.progress_detail.setText(t('progress', pct=value // 10,
-                                       done=len(self.results), total=len(self.files)))
+        text = t('progress', pct=value // 10, done=len(self.results), total=len(self.files))
+        now = time.monotonic()
+        if self.started is not None and now - self.eta_at >= 1:  # steady, not flickering
+            self.eta, self.eta_at = eta_text(now - self.started, value / 1000), now
+        self.progress_detail.setText(f'{text} · {self.eta}' if self.eta else text)
 
     def on_progress(self, row, fraction, label):
+        if row in self.results:
+            return
+        self.working[row] = label
+        item = self.table.item(row, 3)
+        item.setText(work_text(label))
+        item.setForeground(QColor(PALETTE['muted']))
         self.show_progress(row, fraction)
         self._status = (None, {}, None)
         self.status.setText(f'{work_text(label)} · {self.files[row].name}')
 
     def on_result(self, row, result):
         self.results[row] = result
-        self.table.item(row, 2).setText(size_text(result.after) if not result.error else '—')
+        self.working.pop(row, None)
+        size = '—'
+        if not result.error:
+            size = size_text(result.after)
+            if result.before and result.after != result.before:
+                change = round(100 * (result.after - result.before) / result.before)
+                size += f' · {"−" if change < 0 else "+"}{abs(change)}%'
+        self.table.item(row, 2).setText(size)
         item = self.table.item(row, 3)
         item.setText(status_text(result.status))
         item.setForeground(QColor(PALETTE['danger'] if result.error else PALETTE['ok']))
@@ -1580,6 +1621,8 @@ class Window(QMainWindow):
         self.set_busy(False)
         self.stop.hide()
         self.stop.setEnabled(True)
+        self.started, self.eta = None, ''
+        self.working = {}
         errors = sum(bool(r.error) for r in self.results.values())
         stopped = len(self.results) < len(self.files)
         self.set_saved(savings_text(sum(r.before - r.after for r in self.results.values() if not r.error)), True)
@@ -1593,6 +1636,8 @@ class Window(QMainWindow):
         if replaced:
             self.undoable = replaced
             self.undo.setVisible(True)
+        if not self.isActiveWindow():
+            QApplication.alert(self)  # dock bounce or taskbar flash after a long batch
 
     def undo_last_batch(self):
         if not self.undoable or self.busy:

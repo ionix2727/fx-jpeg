@@ -507,3 +507,49 @@ def test_unusable_saved_choices_fall_back_to_the_defaults(private_preferences, t
     assert window.mode.value() == 2 and window.destination.currentIndex() == 0 and window.copy_folder is None
     assert not window.resize_check.isChecked() and window.edge.value() == 2560
     window.close()
+
+
+def test_a_photo_being_processed_says_so_in_its_row(tmp_path):
+    from fxjpeg.engine import Result
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    paths = [tmp_path / f'{i}.jpg' for i in range(2)]
+    window.scanned(paths)
+    window.on_progress(1, 0.3, 'Caut calitatea')
+    assert window.table.item(1, 3).text() == 'Caut calitatea' and window.table.item(0, 3).text() == 'În așteptare'
+    window.choose_language('en')
+    assert window.table.item(1, 3).text() == 'Searching for quality'
+    window.choose_language('ro')
+    window.on_result(1, Result(paths[1], paths[1], 1_000_000, 560_000, 'Optimizat'))
+    assert window.table.item(1, 3).text() == 'Optimizat'
+    assert window.table.item(1, 2).text() == '560.0 KB · −44%'
+    window.on_progress(1, 0.9, 'Salvez rezultatul verificat')  # a late signal changes nothing
+    assert window.table.item(1, 3).text() == 'Optimizat'
+    window.close()
+
+
+@pytest.mark.parametrize('elapsed,fraction,expected', [
+    (1, 0.5, ''), (10, 0.01, ''), (10, 1.0, ''), (10, 0.5, 'încă ~10 s'), (60, 0.2, 'încă ~4 min')])
+def test_time_left_is_estimated_only_when_meaningful(elapsed, fraction, expected):
+    from fxjpeg.app import eta_text
+    assert eta_text(elapsed, fraction) == expected
+
+
+def test_finishing_adds_no_height_and_signals_a_background_window(tmp_path, monkeypatch):
+    from fxjpeg.engine import Result
+    app = QApplication.instance() or QApplication([])
+    alerted = []
+    monkeypatch.setattr('fxjpeg.app.QApplication.alert', lambda *args: alerted.append(1))
+    window = Window()
+    window.show()
+    path = tmp_path / 'a.jpg'
+    window.scanned([path])
+    app.processEvents()
+    height = window.table.height()
+    monkeypatch.setattr(window, 'isActiveWindow', lambda: False)
+    window.on_result(0, Result(path, path, 1000, 500, 'Optimizat'))
+    window.on_complete()
+    app.processEvents()
+    assert window.completion.isVisible() and window.table.height() == height
+    assert alerted == [1]
+    window.close()
