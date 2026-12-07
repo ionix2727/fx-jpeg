@@ -11,12 +11,6 @@ dist/
 vendor/
 bin/
 
-# Installer binaries are published as GitHub release assets, not committed
-installers/**/*.dmg
-installers/**/*.tar.gz
-installers/**/*.deb
-installers/**/*.zip
-installers/**/*.exe
 
 # macOS
 .DS_Store
@@ -27,6 +21,5 @@ AGENTS.md
 CLAUDE.md
 VALIDARE.md
 Validare.md
-Resize/installers/macos
 Lightroom Export Plugin
 mobile_app

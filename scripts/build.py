@@ -4,7 +4,6 @@ import os
 import plistlib
 from pathlib import Path
 import platform
-import re
 import subprocess
 import sys
 
@@ -85,14 +84,6 @@ if sys.platform == 'darwin':
                    check=True)
     subprocess.run(['codesign', '--verify', '--deep', '--strict',
                     str(dist / f'{APP_NAME}.app')], check=True)
-if sys.platform.startswith('win'):
-    # Ship the installer inside the build so the portable archive is one click.
-    setup = ROOT / 'installers' / 'windows' / 'setup.bat'
-    if setup.is_file():
-        text = re.sub(r'^set "DEFAULT_VERSION=.*"$',
-                      f'set "DEFAULT_VERSION={APP_VERSION}"', setup.read_text(encoding='utf-8'),
-                      count=1, flags=re.M)
-        (dist / APP_NAME / 'setup.bat').write_text(text, encoding='utf-8')
 removed = strip_appledouble(dist)
 print(f'Built for {sys.platform}/{platform.machine()} in {dist}')
 if removed:

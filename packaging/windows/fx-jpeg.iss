@@ -26,7 +26,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=yes
 
 [Files]
-Source: "..\..\dist\FX JPEG\*"; DestDir: "{app}"; Excludes: "setup.bat"; Flags: recursesubdirs ignoreversion
+Source: "..\..\dist\FX JPEG\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
 Name: "{autoprograms}\FX JPEG"; Filename: "{app}\FX JPEG.exe"
