@@ -105,6 +105,13 @@ jobs:
           else
             "dist/FX JPEG/FX JPEG" --self-test
           fi
+      - name: Install the .deb and see its self-check pass
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get install -y ./dist/FX-JPEG-*-Linux-x64.deb 2>&1 | tee apt.log
+          grep -q "FX JPEG: self-check passed" apt.log
+          fx-jpeg --self-test
       - name: Build the Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
