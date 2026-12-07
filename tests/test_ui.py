@@ -640,6 +640,7 @@ def test_selected_photos_can_be_removed_without_losing_other_results(tmp_path):
 
 
 def test_a_photo_can_be_shown_in_its_folder(tmp_path, monkeypatch):
+    from pathlib import Path
     from fxjpeg.engine import Result
     app = QApplication.instance() or QApplication([])
     opened = []
@@ -650,7 +651,8 @@ def test_a_photo_can_be_shown_in_its_folder(tmp_path, monkeypatch):
     window.show_in_folder(0)
     window.on_result(0, Result(path, tmp_path / 'out' / 'a.jpg', 10, 5, 'Optimizat'))
     window.show_in_folder(0)
-    assert [p.rstrip('/') for p in opened] == [str(tmp_path), str(tmp_path / 'out')]
+    # Qt returns forward slashes on Windows, so compare paths rather than text.
+    assert [Path(p) for p in opened] == [tmp_path, tmp_path / 'out']
     window.close()
 
 
