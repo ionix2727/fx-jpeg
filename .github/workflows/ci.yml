@@ -26,12 +26,17 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
 
-      # The integration tests exercise the real engines; the app ships both.
-      - name: Install jpegtran (libjpeg-turbo)
+      # PySide6 needs these to load Qt offscreen on a bare Linux runner (same list
+      # as build.yml); without libEGL the UI tests cannot even be imported.
+      - name: Install Qt runtime libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y libjpeg-turbo-progs
+          sudo apt-get install -y libegl1 libgl1 libdbus-1-3 libfontconfig1 \
+            libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+            libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 \
+            libxcb-sync1 libxcb-xfixes0 libxcb-xinerama0 libxcb-xkb1
 
+      # The integration tests exercise the real engines the app ships.
       - name: Build MozJPEG
         run: |
           git clone --depth 1 --branch v4.1.5 https://github.com/mozilla/mozjpeg vendor/mozjpeg
@@ -39,6 +44,11 @@ jobs:
           cmake --build vendor/mozjpeg-build --config Release --target jpegtran-static --parallel 3
           mkdir -p bin
           cp vendor/mozjpeg-build/jpegtran-static bin/mozjpegtran
+
+      - name: Build jpegli tools
+        run: |
+          bash scripts/build_jpegli.sh
+          python scripts/smoke_jpegli.py bin/cjpegli bin/ssimulacra2
 
       - name: Run pytest
         env:

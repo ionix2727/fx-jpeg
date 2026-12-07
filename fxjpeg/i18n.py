@@ -86,6 +86,30 @@ STRINGS = {
         'es': 'Busca también en las subcarpetas de la carpeta elegida',
         'it': 'Cerca anche nelle sottocartelle della cartella scelta',
     },
+    'menu_file': {
+        'ro': 'Fișier',
+        'en': 'File',
+        'de': 'Datei',
+        'fr': 'Fichier',
+        'es': 'Archivo',
+        'it': 'File',
+    },
+    'remove': {
+        'ro': 'Scoate din listă',
+        'en': 'Remove from list',
+        'de': 'Aus Liste entfernen',
+        'fr': 'Retirer de la liste',
+        'es': 'Quitar de la lista',
+        'it': 'Togli dall’elenco',
+    },
+    'show_in_folder': {
+        'ro': 'Arată în folder',
+        'en': 'Show in folder',
+        'de': 'Im Ordner zeigen',
+        'fr': 'Afficher dans le dossier',
+        'es': 'Mostrar en la carpeta',
+        'it': 'Mostra nella cartella',
+    },
     'clear': {
         'ro': 'Golește lista',
         'en': 'Clear list',
@@ -151,48 +175,68 @@ STRINGS = {
         'fr': 'COMPRESSION', 'es': 'COMPRESIÓN', 'it': 'COMPRESSIONE',
     },
     'mode_lossless': {
-        'ro': 'Fără pierderi', 'en': 'Lossless', 'de': 'Verlustfrei',
-        'fr': 'Sans perte', 'es': 'Sin pérdida', 'it': 'Senza perdita',
+        'ro': 'Fără pierderi',
+        'en': 'Lossless',
+        'de': 'Verlustfrei',
+        'fr': 'Sans perte',
+        'es': 'Sin pérdida',
+        'it': 'Senza perdita',
+    },
+    'mode_imperceptible': {
+        'ro': 'Imperceptibil',
+        'en': 'Imperceptible',
+        'de': 'Unsichtbar',
+        'fr': 'Imperceptible',
+        'es': 'Imperceptible',
+        'it': 'Impercettibile',
     },
     'mode_visual': {
-        'ro': 'Calitate vizuală · automată',
-        'en': 'Visual quality · automatic',
-        'de': 'Bildqualität · automatisch',
-        'fr': 'Qualité visuelle · auto',
-        'es': 'Calidad visual · automática',
-        'it': 'Qualità visiva · automatica',
+        'ro': 'Vizual',
+        'en': 'Visual',
+        'de': 'Visuell',
+        'fr': 'Visuel',
+        'es': 'Visual',
+        'it': 'Visivo',
     },
     'mode_compact': {
-        'ro': 'Calitate vizuală · fișier mic',
-        'en': 'Visual quality · small file',
-        'de': 'Bildqualität · kleine Datei',
-        'fr': 'Qualité visuelle · fichier léger',
-        'es': 'Calidad visual · archivo pequeño',
-        'it': 'Qualità visiva · file piccolo',
+        'ro': 'Fișier mic',
+        'en': 'Small file',
+        'de': 'Kleine Datei',
+        'fr': 'Fichier léger',
+        'es': 'Archivo pequeño',
+        'it': 'File piccolo',
     },
     'why_lossless': {
-        'ro': 'Compară JPEG și MozJPEG.\nVerifică pixelii și păstrează minimul.',
-        'en': 'Compares JPEG and MozJPEG.\nChecks the pixels and keeps the smallest.',
-        'de': 'Vergleicht JPEG und MozJPEG.\nPrüft die Pixel und behält das Kleinste.',
-        'fr': 'Compare JPEG et MozJPEG.\nVérifie les pixels et garde le plus léger.',
-        'es': 'Compara JPEG y MozJPEG.\nVerifica los píxeles y conserva el menor.',
-        'it': 'Confronta JPEG e MozJPEG.\nVerifica i pixel e tiene il più piccolo.',
+        'ro': 'Pixeli identici.\nUnele televizoare nu deschid pozele mari.',
+        'en': 'Identical pixels.\nSome TVs cannot open large results.',
+        'de': 'Identische Pixel.\nManche Fernseher öffnen große Bilder nicht.',
+        'fr': 'Pixels identiques.\nCertains téléviseurs n’ouvrent pas les grandes.',
+        'es': 'Píxeles idénticos.\nAlgunos televisores no abren las grandes.',
+        'it': 'Pixel identici.\nAlcuni televisori non aprono le grandi.',
+    },
+    'why_imperceptible': {
+        'ro': 'Diferențe practic invizibile.\nMai lent: măsoară fiecare fotografie.',
+        'en': 'Practically invisible differences.\nSlower: measures every photo.',
+        'de': 'Praktisch unsichtbare Unterschiede.\nLangsamer: misst jedes Foto.',
+        'fr': 'Différences quasi invisibles.\nPlus lent : mesure chaque photo.',
+        'es': 'Diferencias casi invisibles.\nMás lento: mide cada foto.',
+        'it': 'Differenze quasi invisibili.\nPiù lento: misura ogni foto.',
     },
     'why_visual': {
-        'ro': 'Recodare cât mai mică, cu fidelitate măsurată.\nPot apărea diferențe fine.',
-        'en': 'Smallest re-encode, with measured fidelity.\nSubtle differences may appear.',
-        'de': 'Kleinstmögliche Neukodierung mit gemessener Treue.\nFeine Unterschiede sind möglich.',
-        'fr': 'Réencodage le plus léger, fidélité mesurée.\nDe fines différences sont possibles.',
-        'es': 'Recodificación mínima, con fidelidad medida.\nPueden aparecer diferencias finas.',
-        'it': 'Ricodifica minima, con fedeltà misurata.\nPossono comparire differenze fini.',
+        'ro': 'Fișiere mult mai mici, rapid.\nPot apărea diferențe fine.',
+        'en': 'Much smaller files, fast.\nSubtle differences may appear.',
+        'de': 'Viel kleinere Dateien, schnell.\nFeine Unterschiede sind möglich.',
+        'fr': 'Fichiers bien plus légers, rapide.\nDe fines différences sont possibles.',
+        'es': 'Archivos mucho menores, rápido.\nPueden aparecer diferencias finas.',
+        'it': 'File molto più piccoli, veloce.\nPossono comparire differenze fini.',
     },
     'why_compact': {
-        'ro': 'Compresie maximă (fidelitate ~33 dB).\nFișiere mult mai mici, diferențe vizibile la mărire.',
-        'en': 'Maximum compression (fidelity ~33 dB).\nMuch smaller files, differences show when zoomed in.',
-        'de': 'Maximale Kompression (Treue ~33 dB).\nViel kleinere Dateien, beim Zoomen sichtbare Unterschiede.',
-        'fr': 'Compression maximale (fidélité ~33 dB).\nFichiers bien plus légers, différences visibles au zoom.',
-        'es': 'Compresión máxima (fidelidad ~33 dB).\nArchivos mucho más pequeños, diferencias visibles al ampliar.',
-        'it': 'Compressione massima (fedeltà ~33 dB).\nFile molto più piccoli, differenze visibili ingrandendo.',
+        'ro': 'Compresie maximă.\nDiferențe vizibile la mărire.',
+        'en': 'Maximum compression.\nDifferences show when zoomed in.',
+        'de': 'Maximale Kompression.\nBeim Zoomen sichtbare Unterschiede.',
+        'fr': 'Compression maximale.\nDifférences visibles au zoom.',
+        'es': 'Compresión máxima.\nDiferencias visibles al ampliar.',
+        'it': 'Compressione massima.\nDifferenze visibili ingrandendo.',
     },
     'save': {
         'ro': 'SALVARE', 'en': 'SAVE', 'de': 'SPEICHERN',
@@ -264,12 +308,12 @@ STRINGS = {
         'es': 'Lado largo del resultado', 'it': 'Lato lungo del risultato',
     },
     'traces': {
-        'ro': 'EXIF și profil ICC păstrate în modul fără pierderi.',
-        'en': 'EXIF and the ICC profile are kept in lossless mode.',
-        'de': 'EXIF und ICC-Profil bleiben im verlustfreien Modus erhalten.',
-        'fr': 'EXIF et profil ICC conservés en mode sans perte.',
-        'es': 'EXIF y perfil ICC se conservan en modo sin pérdida.',
-        'it': 'EXIF e profilo ICC mantenuti in modalità senza perdita.',
+        'ro': 'EXIF, ICC și datele de autor sunt păstrate.',
+        'en': 'EXIF, ICC and author credits are kept.',
+        'de': 'EXIF, ICC und Urheberangaben bleiben erhalten.',
+        'fr': 'EXIF, ICC et crédits d’auteur sont conservés.',
+        'es': 'Se conservan EXIF, ICC y los créditos de autor.',
+        'it': 'EXIF, ICC e crediti dell’autore sono conservati.',
     },
     'metric_count': {
         'ro': 'FOTOGRAFII', 'en': 'PHOTOS', 'de': 'FOTOS',
@@ -424,34 +468,26 @@ STRINGS = {
         'es': 'Detenido · procesadas: {done} · errores: {errors}. Doble clic para detalles.',
         'it': 'Fermato · elaborate: {done} · errori: {errors}. Doppio clic per i dettagli.',
     },
-    'status_metadata': {
-        'ro': '  ¹ Recodarea poate elimina unele metadate.',
-        'en': '  ¹ Re-encoding may drop some metadata.',
-        'de': '  ¹ Neukodierung kann manche Metadaten entfernen.',
-        'fr': '  ¹ Le réencodage peut supprimer certaines métadonnées.',
-        'es': '  ¹ La recodificación puede eliminar algunos metadatos.',
-        'it': '  ¹ La ricodifica può rimuovere alcuni metadati.',
-    },
     'status_restored': {
         'ro': '{restored} originale readuse', 'en': '{restored} originals restored',
         'de': '{restored} Originale wiederhergestellt', 'fr': '{restored} originaux restaurés',
         'es': '{restored} originales restaurados', 'it': '{restored} originali ripristinati',
     },
     'completion_saved': {
-        'ro': 'Total economisit: {amount} · {percent}% · fotografii reușite: {count}',
-        'en': 'Total saved: {amount} · {percent}% · photos done: {count}',
-        'de': 'Insgesamt gespart: {amount} · {percent}% · erfolgreiche Fotos: {count}',
-        'fr': 'Total économisé : {amount} · {percent}% · photos réussies : {count}',
-        'es': 'Total ahorrado: {amount} · {percent}% · fotos correctas: {count}',
-        'it': 'Totale risparmiato: {amount} · {percent}% · foto riuscite: {count}',
+        'ro': 'Cu {percent}% mai mici · fotografii reușite: {count}',
+        'en': '{percent}% smaller · photos done: {count}',
+        'de': '{percent}% kleiner · erfolgreiche Fotos: {count}',
+        'fr': '{percent}% plus légères · photos réussies : {count}',
+        'es': '{percent}% más pequeñas · fotos correctas: {count}',
+        'it': '{percent}% più piccole · foto riuscite: {count}',
     },
     'completion_growth': {
-        'ro': 'Creștere totală: {amount} · {percent}% · fotografii reușite: {count}',
-        'en': 'Total increase: {amount} · {percent}% · photos done: {count}',
-        'de': 'Gesamtzunahme: {amount} · {percent}% · erfolgreiche Fotos: {count}',
-        'fr': 'Augmentation totale : {amount} · {percent}% · photos réussies : {count}',
-        'es': 'Aumento total: {amount} · {percent}% · fotos correctas: {count}',
-        'it': 'Aumento totale: {amount} · {percent}% · foto riuscite: {count}',
+        'ro': 'Cu {percent}% mai mari · fotografii reușite: {count}',
+        'en': '{percent}% larger · photos done: {count}',
+        'de': '{percent}% größer · erfolgreiche Fotos: {count}',
+        'fr': '{percent}% plus lourdes · photos réussies : {count}',
+        'es': '{percent}% más grandes · fotos correctas: {count}',
+        'it': '{percent}% più grandi · foto riuscite: {count}',
     },
     'dlg_copy_folder': {
         'ro': 'Alege folderul pentru copii', 'en': 'Choose the folder for copies',
@@ -485,6 +521,22 @@ STRINGS = {
         'fr': 'Aucun moteur d’optimisation trouvé. Consultez les notes d’installation ou réinstallez l’application.',
         'es': 'No se encontró un motor de optimización. Consulta las notas de instalación o reinstala la aplicación.',
         'it': 'Nessun motore di ottimizzazione trovato. Controlla le note di installazione o reinstalla l’app.',
+    },
+    'msg_broken_title': {
+        'ro': 'Instalare incompletă',
+        'en': 'Incomplete installation',
+        'de': 'Unvollständige Installation',
+        'fr': 'Installation incomplète',
+        'es': 'Instalación incompleta',
+        'it': 'Installazione incompleta',
+    },
+    'msg_broken_body': {
+        'ro': 'O parte din FX JPEG nu funcționează pe acest calculator. Reinstalează aplicația.\n\n{details}',
+        'en': 'Part of FX JPEG does not work on this computer. Reinstall the app.\n\n{details}',
+        'de': 'Ein Teil von FX JPEG funktioniert auf diesem Computer nicht. Installiere die App neu.\n\n{details}',
+        'fr': 'Une partie de FX JPEG ne fonctionne pas sur cet ordinateur. Réinstallez l’application.\n\n{details}',
+        'es': 'Una parte de FX JPEG no funciona en este equipo. Reinstala la aplicación.\n\n{details}',
+        'it': 'Una parte di FX JPEG non funziona su questo computer. Reinstalla l’app.\n\n{details}',
     },
     'msg_replace_title': {
         'ro': 'Înlocuiești originalele?', 'en': 'Replace the originals?',
@@ -533,12 +585,12 @@ STRINGS = {
         'fr': 'Version {version}', 'es': 'Versión {version}', 'it': 'Versione {version}',
     },
     'about_description': {
-        'ro': 'Optimizează JPEG-uri pe calculatorul tău: compară variantele, verifică pixelii și păstrează rezultatul cel mai mic. Fără cont, fără upload.',
-        'en': 'Optimizes JPEG files on your computer: compares candidates, checks the pixels and keeps the smallest result. No account, no upload.',
-        'de': 'Optimiert JPEG-Dateien auf deinem Computer: vergleicht Varianten, prüft die Pixel und behält das kleinste Ergebnis. Kein Konto, kein Upload.',
-        'fr': 'Optimise les fichiers JPEG sur votre ordinateur : compare les variantes, vérifie les pixels et garde le résultat le plus léger. Sans compte, sans envoi.',
-        'es': 'Optimiza archivos JPEG en tu equipo: compara variantes, verifica los píxeles y conserva el resultado más pequeño. Sin cuenta, sin subidas.',
-        'it': 'Ottimizza i file JPEG sul tuo computer: confronta le varianti, verifica i pixel e tiene il risultato più piccolo. Nessun account, nessun upload.',
+        'ro': 'Micșorează fișiere JPEG pe calculatorul tău, în patru trepte: de la fără pierderi la fișier mic. Fără cont, fără upload.',
+        'en': 'Shrinks JPEG files on your computer in four levels, from lossless to small file. No account, no upload.',
+        'de': 'Verkleinert JPEG-Dateien auf deinem Computer in vier Stufen, von verlustfrei bis kleine Datei. Kein Konto, kein Upload.',
+        'fr': 'Réduit les fichiers JPEG sur votre ordinateur en quatre niveaux, de sans perte à fichier léger. Sans compte, sans envoi.',
+        'es': 'Reduce archivos JPEG en tu equipo en cuatro niveles, de sin pérdida a archivo pequeño. Sin cuenta, sin subidas.',
+        'it': 'Riduce i file JPEG sul tuo computer in quattro livelli, da senza perdita a file piccolo. Nessun account, nessun upload.',
     },
     'about_close': {
         'ro': 'Închide', 'en': 'Close', 'de': 'Schließen',
@@ -547,6 +599,22 @@ STRINGS = {
     'quit': {
         'ro': 'Ieși din FX JPEG', 'en': 'Quit FX JPEG', 'de': 'FX JPEG beenden',
         'fr': 'Quitter FX JPEG', 'es': 'Salir de FX JPEG', 'it': 'Esci da FX JPEG',
+    },
+    'eta_seconds': {
+        'ro': 'încă ~{n} s',
+        'en': '~{n} s left',
+        'de': 'noch ~{n} s',
+        'fr': 'encore ~{n} s',
+        'es': 'quedan ~{n} s',
+        'it': 'ancora ~{n} s',
+    },
+    'eta_minutes': {
+        'ro': 'încă ~{n} min',
+        'en': '~{n} min left',
+        'de': 'noch ~{n} min',
+        'fr': 'encore ~{n} min',
+        'es': 'quedan ~{n} min',
+        'it': 'ancora ~{n} min',
     },
     'work_reading': {
         'ro': 'Citesc fotografia', 'en': 'Reading the photo', 'de': 'Lese das Foto',
@@ -566,6 +634,14 @@ STRINGS = {
         'ro': 'Redimensionez și recodez', 'en': 'Resizing and re-encoding',
         'de': 'Skaliere und kodiere neu', 'fr': 'Redimensionnement et réencodage',
         'es': 'Redimensionando y recodificando', 'it': 'Ridimensiono e ricodifico',
+    },
+    'work_searching': {
+        'ro': 'Caut calitatea',
+        'en': 'Searching for quality',
+        'de': 'Suche die Qualität',
+        'fr': 'Recherche de la qualité',
+        'es': 'Buscando la calidad',
+        'it': 'Cerco la qualità',
     },
     'work_verifying': {
         'ro': 'Verific rezultatul final', 'en': 'Checking the final result',
@@ -593,6 +669,110 @@ STRINGS = {
         'ro': 'Deja optimizat', 'en': 'Already optimized', 'de': 'Bereits optimiert',
         'fr': 'Déjà optimisé', 'es': 'Ya optimizado', 'it': 'Già ottimizzato',
     },
+    'state_try_visual': {
+        'ro': 'Deja optimizat — încearcă Vizual',
+        'en': 'Already optimized — try Visual',
+        'de': 'Bereits optimiert — probiere Visuell',
+        'fr': 'Déjà optimisé — essayez Visuel',
+        'es': 'Ya optimizado — prueba Visual',
+        'it': 'Già ottimizzato — prova Visivo',
+    },
+    'err_not_jpeg': {
+        'ro': 'Nu este un JPEG valid',
+        'en': 'Not a valid JPEG',
+        'de': 'Kein gültiges JPEG',
+        'fr': 'JPEG non valide',
+        'es': 'No es un JPEG válido',
+        'it': 'JPEG non valido',
+    },
+    'err_verify': {
+        'ro': 'Rezultatul n-a trecut verificarea',
+        'en': 'The result failed verification',
+        'de': 'Prüfung nicht bestanden',
+        'fr': 'Échec de la vérification',
+        'es': 'No superó la verificación',
+        'it': 'Verifica non superata',
+    },
+    'err_changed': {
+        'ro': 'Fișierul s-a modificat',
+        'en': 'The file changed',
+        'de': 'Datei wurde geändert',
+        'fr': 'Le fichier a changé',
+        'es': 'El archivo cambió',
+        'it': 'Il file è cambiato',
+    },
+    'err_backup': {
+        'ro': 'Problemă la copia de siguranță',
+        'en': 'Backup problem',
+        'de': 'Problem mit der Sicherung',
+        'fr': 'Problème de sauvegarde',
+        'es': 'Problema con la copia',
+        'it': 'Problema con il backup',
+    },
+    'err_engine': {
+        'ro': 'Motor lipsă: reinstalează',
+        'en': 'Engine missing: reinstall',
+        'de': 'Engine fehlt: neu installieren',
+        'fr': 'Moteur absent : réinstallez',
+        'es': 'Falta el motor: reinstala',
+        'it': 'Motore mancante: reinstalla',
+    },
+    'err_edge': {
+        'ro': 'Dimensiune nepotrivită',
+        'en': 'Unsuitable size',
+        'de': 'Ungültige Größe',
+        'fr': 'Dimension non valide',
+        'es': 'Tamaño no válido',
+        'it': 'Dimensione non valida',
+    },
+    'err_metadata': {
+        'ro': 'Metadate prea mari',
+        'en': 'Metadata too large',
+        'de': 'Metadaten zu groß',
+        'fr': 'Métadonnées trop grandes',
+        'es': 'Metadatos demasiado grandes',
+        'it': 'Metadati troppo grandi',
+    },
+    'err_name': {
+        'ro': 'Nume ocupat',
+        'en': 'No free file name',
+        'de': 'Kein freier Dateiname',
+        'fr': 'Aucun nom libre',
+        'es': 'Sin nombre libre',
+        'it': 'Nessun nome libero',
+    },
+    'err_symlink': {
+        'ro': 'Legătură simbolică',
+        'en': 'Symbolic link',
+        'de': 'Symbolischer Link',
+        'fr': 'Lien symbolique',
+        'es': 'Enlace simbólico',
+        'it': 'Collegamento simbolico',
+    },
+    'err_disk_full': {
+        'ro': 'Disc plin',
+        'en': 'The disk is full',
+        'de': 'Datenträger voll',
+        'fr': 'Disque plein',
+        'es': 'Disco lleno',
+        'it': 'Disco pieno',
+    },
+    'err_permission': {
+        'ro': 'Fără permisiune',
+        'en': 'Permission denied',
+        'de': 'Keine Berechtigung',
+        'fr': 'Accès refusé',
+        'es': 'Sin permiso',
+        'it': 'Accesso negato',
+    },
+    'err_missing': {
+        'ro': 'Fișierul lipsește',
+        'en': 'File not found',
+        'de': 'Datei fehlt',
+        'fr': 'Fichier introuvable',
+        'es': 'Falta el archivo',
+        'it': 'File non trovato',
+    },
     'state_error': {
         'ro': 'Eroare', 'en': 'Error', 'de': 'Fehler',
         'fr': 'Erreur', 'es': 'Error', 'it': 'Errore',
@@ -615,32 +795,32 @@ STRINGS = {
     },
     'help_steps': {
         'ro': ('1. Adaugă fotografii sau un folder întreg.\n'
-               '2. Alege compresia: fără pierderi, vizual sau fișier mic.\n'
+               '2. Alege compresia: fără pierderi, imperceptibil, vizual sau fișier mic.\n'
                '3. Spune unde se salvează rezultatele.\n'
                '4. Opțional, redimensionează la o latură maximă.\n'
                '5. Apasă Optimizează. Poți opri sau anula oricând.'),
         'en': ('1. Add photos or a whole folder.\n'
-               '2. Pick the compression: lossless, visual or small file.\n'
+               '2. Pick the compression: lossless, imperceptible, visual or small file.\n'
                '3. Choose where the results are saved.\n'
                '4. Optionally resize to a maximum edge.\n'
                '5. Press Optimise. You can stop or undo at any time.'),
         'de': ('1. Fotos oder einen ganzen Ordner hinzufügen.\n'
-               '2. Kompression wählen: verlustfrei, visuell oder kleine Datei.\n'
+               '2. Kompression wählen: verlustfrei, unsichtbar, visuell oder kleine Datei.\n'
                '3. Festlegen, wo die Ergebnisse gespeichert werden.\n'
                '4. Optional auf eine maximale Kantenlänge skalieren.\n'
                '5. Auf Optimieren drücken. Jederzeit anhalten oder rückgängig machen.'),
         'fr': ('1. Ajoutez des photos ou un dossier entier.\n'
-               '2. Choisissez la compression : sans perte, visuelle ou fichier léger.\n'
+               '2. Choisissez la compression : sans perte, imperceptible, visuelle ou fichier léger.\n'
                '3. Indiquez où enregistrer les résultats.\n'
                '4. Facultatif : redimensionnez à un bord maximal.\n'
                '5. Lancez Optimiser. Vous pouvez arrêter ou annuler à tout moment.'),
         'es': ('1. Añade fotos o una carpeta completa.\n'
-               '2. Elige la compresión: sin pérdida, visual o archivo pequeño.\n'
+               '2. Elige la compresión: sin pérdida, imperceptible, visual o archivo pequeño.\n'
                '3. Indica dónde se guardan los resultados.\n'
                '4. Opcional: redimensiona a un lado máximo.\n'
                '5. Pulsa Optimizar. Puedes detener o deshacer en cualquier momento.'),
         'it': ('1. Aggiungi foto o un’intera cartella.\n'
-               '2. Scegli la compressione: senza perdita, visiva o file piccolo.\n'
+               '2. Scegli la compressione: senza perdita, impercettibile, visiva o file piccolo.\n'
                '3. Indica dove salvare i risultati.\n'
                '4. Facoltativo: ridimensiona a un lato massimo.\n'
                '5. Premi Ottimizza. Puoi fermarti o annullare in qualsiasi momento.'),

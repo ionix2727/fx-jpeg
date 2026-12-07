@@ -10,11 +10,11 @@ Download the disk image from [GitHub Releases](https://github.com/ionix2727/fx-j
 2. **Drag to Applications** — Drag **FX JPEG.app** onto the **Applications** folder in
    the window that opens.
 
-3. **First launch** — macOS warns that the app is from an unidentified developer:
-   - Right-click (or Control-click) **FX JPEG** in Applications
-   - Choose **Open**, then **Open** again in the dialog
+3. **First launch** — macOS blocks it because the app is not notarised by Apple:
+   - Open **FX JPEG** once and close the warning
+   - Go to **System Settings → Privacy & Security** and click **Open Anyway**
 
-   Alternatively use **System Settings → Privacy & Security → Open Anyway**.
+   On macOS 13 and 14, right-click (or Control-click) → **Open** also works.
 
 4. **Remove the quarantine flag** (optional, needed only if macOS still refuses):
    - Double-click **Remove quarantine.command** in the disk image, or run:
@@ -36,6 +36,9 @@ disk image is opened instead and you can drag the app across yourself.
 - The build targets **Apple Silicon (arm64)**, macOS 13 or newer
   (the bundled Qt 6.10 framework is built with a 13.0 deployment target).
 - The app is ad-hoc signed, not notarised by Apple, which is why the first launch
-  needs the right-click → Open step.
+  needs the **Open Anyway** step.
+- Nothing else has to be installed: Python, Qt and the compression engines are inside
+  the app. A disk image has no install step, so the app checks itself at every launch
+  and says so if something does not work.
 - Everything runs locally: no account, no upload, no telemetry.
 - To remove it, drag **FX JPEG.app** to the Trash.

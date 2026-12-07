@@ -1,9 +1,13 @@
 import hashlib
 import os
+import subprocess
+import tempfile
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 import pytest
-from PIL import Image, ImageCms
-from fxjpeg.engine import Options, process, discover, OUTPUT_FOLDER, jpegtran_path
+from PIL import Image, ImageCms, JpegImagePlugin
+from fxjpeg.engine import Options, process, discover, OUTPUT_FOLDER, mozjpeg_path
 
 
 @pytest.fixture
@@ -23,7 +27,7 @@ def digest(path):
 
 
 def test_lossless_pixels_and_metadata(photo):
-    assert jpegtran_path(), 'jpegtran is required for integration tests'
+    assert mozjpeg_path(), 'mozjpegtran is required for integration tests'
     original = digest(photo)
     result = process(photo, Options())
     assert not result.error
@@ -147,7 +151,7 @@ def test_smallest_of_all_engines_and_original(photo, tmp_path):
     import fxjpeg.engine as engine
     assert engine.mozjpeg_path(), 'MozJPEG is required for this integration test'
     variants = engine.lossless_variants()
-    assert len(variants) == 3
+    assert len(variants) == 1
     sizes = [photo.stat().st_size]
     for label, command in variants:
         candidate = tmp_path / f'{label}.jpg'
@@ -180,7 +184,7 @@ def test_changed_pixels_are_refused_before_replacement(photo, monkeypatch):
 def test_identical_pixels_with_missing_metadata_are_refused(photo, monkeypatch):
     import fxjpeg.engine as engine
     original = digest(photo)
-    command = [jpegtran_path(), '-copy', 'none', '-optimize']
+    command = [mozjpeg_path(), '-copy', 'none', '-optimize']
     monkeypatch.setattr(engine, 'lossless_variants', lambda: [('stripped', command)])
     result = process(photo, Options(replace=True))
     assert result.error
@@ -189,7 +193,7 @@ def test_identical_pixels_with_missing_metadata_are_refused(photo, monkeypatch):
 
 def test_one_failed_engine_does_not_discard_valid_candidate(photo, monkeypatch):
     import fxjpeg.engine as engine
-    command = [jpegtran_path(), '-copy', 'all', '-optimize']
+    command = [mozjpeg_path(), '-copy', 'all', '-optimize']
     monkeypatch.setattr(engine, 'lossless_variants', lambda: [('unavailable', ['/no/such/engine']), ('valid', command)])
     result = process(photo, Options())
     assert not result.error
@@ -217,56 +221,109 @@ def test_cancel_aborts_in_flight_photo(photo, monkeypatch):
     assert not list(photo.parent.glob('.fxjpeg-*'))
 
 
+def test_bundled_jpegli_tools_are_found():
+    from fxjpeg import engine
+    assert engine.cjpegli_path() and engine.ssimulacra2_path()
+
+
 def test_appledouble_files_are_not_photos(photo):
     twin = photo.parent / f'._{photo.name}'
     twin.write_bytes(b'\x00\x05\x16\x07' + b'\0' * 64)
     assert discover([photo.parent]) == [photo]
 
 
-def test_visual_mode_shrinks_within_a_measured_fidelity_floor(tmp_path):
-    import fxjpeg.engine as engine
-    from PIL import ImageDraw
-    source = tmp_path / 'mare.jpg'
-    image = Image.new('RGB', (1600, 1100))
-    draw = ImageDraw.Draw(image)
-    for y in range(0, 1100, 6):
-        draw.line([(0, y), (1600, y)], fill=(60 + y % 160, 90 + y % 120, 140))
-    for i in range(40):
-        x, y = 40 + i * 37, 30 + i * 23
-        draw.ellipse([x, y, x + 260, y + 200], fill=(200 - i * 4, 120 + i, 90))
-    image.save(source, 'JPEG', quality=95, subsampling=0, progressive=True)
-    result = process(source, Options(mode='visual'))
+@pytest.mark.parametrize('mode', ['visual', 'compact'])
+def test_lossy_output_is_baseline_420_with_metadata(photo, mode):
+    result = process(photo, Options(mode=mode))
     assert not result.error, result.error
-    assert result.after < result.before * 0.75, (result.before, result.after)
-    with Image.open(source) as before, Image.open(result.output) as after:
-        before.load()
-        after.load()
-        assert engine._psnr(before, after) >= engine.VISUAL_PSNR_FLOOR
+    assert result.after < result.before
+    with Image.open(result.output) as image:
+        assert not image.info.get('progressive')
+        assert JpegImagePlugin.get_sampling(image) == 2
+        assert image.size == (480, 720) and image.getexif().get(274, 1) == 1
+        assert image.getexif()[271] == 'FX Camera' and image.info['icc_profile']
 
 
-def test_compact_mode_shrinks_further_than_visual(tmp_path):
-    import shutil
+def test_lossy_keeps_camera_and_gps_blocks(tmp_path):
+    path = tmp_path / 'gps.jpg'
+    exif = Image.Exif()
+    exif[274] = 6
+    exif[34665] = {33434: 0.5}
+    exif[34853] = {1: 'N'}
+    Image.effect_noise((600, 400), 40).convert('RGB').save(path, quality=98, exif=exif)
+    result = process(path, Options(mode='visual'))
+    assert not result.error, result.error
+    with Image.open(result.output) as image:
+        assert image.getexif().get_ifd(34665)[33434] == 0.5
+        assert image.getexif().get_ifd(34853)[1] == 'N'
+
+
+def test_compact_is_smaller_than_visual(photo):
+    assert process(photo, Options(mode='compact')).after < process(photo, Options(mode='visual')).after
+
+
+def test_orientation_in_xmp_is_not_applied_twice(tmp_path):
+    path = tmp_path / 'telefon.jpg'
+    exif = Image.Exif()
+    exif[274] = 6
+    Image.effect_noise((600, 400), 40).convert('RGB').save(
+        path, quality=98, exif=exif, xmp=b'<x:xmpmeta tiff:Orientation="6"></x:xmpmeta>')
+    result = process(path, Options(mode='visual'))
+    assert not result.error, result.error
+    with Image.open(result.output) as image:
+        assert image.size == (400, 600)
+        assert b'Orientation="6"' not in image.info.get('xmp', b'')
+
+
+@pytest.mark.parametrize('source_mode,expected', [('CMYK', 'RGB'), ('L', 'L')])
+def test_lossy_cmyk_and_grayscale(tmp_path, source_mode, expected):
+    path = tmp_path / 'a.jpg'
+    Image.effect_noise((320, 240), 40).convert(source_mode).save(path, quality=100)
+    result = process(path, Options(mode='visual'))
+    assert not result.error, result.error
+    with Image.open(result.output) as image:
+        assert image.mode == expected
+
+
+def test_no_pixel_copy_survives_a_failed_encode(photo, monkeypatch, tmp_path):
     import fxjpeg.engine as engine
-    from PIL import ImageDraw
-    source = tmp_path / 'textura.jpg'
-    image = Image.new('RGB', (1600, 1100))
-    draw = ImageDraw.Draw(image)
-    for y in range(0, 1100, 5):
-        draw.line([(0, y), (1600, y)], fill=(70 + y % 140, 100 + y % 100, 130))
-    for i in range(60):
-        draw.line([(i * 26, 0), (1600 - i * 20, 1100)], fill=(i * 4, 200 - i * 2, 80))
-    image.save(source, 'JPEG', quality=92, subsampling=2, progressive=True)
-    twin = tmp_path / 'textura-copie.jpg'
-    shutil.copyfile(source, twin)
-    visual = process(source, Options(mode='visual'))
-    compact = process(twin, Options(mode='compact'))
-    assert not visual.error, visual.error
-    assert not compact.error, compact.error
-    assert compact.after < visual.after, (visual.after, compact.after)
-    with Image.open(twin) as before, Image.open(compact.output) as after:
-        before.load()
-        after.load()
-        assert engine._psnr(before, after) >= engine.COMPACT_PSNR_FLOOR
+    work = tmp_path / 'tmp'
+    work.mkdir()
+    monkeypatch.setattr(tempfile, 'tempdir', str(work))
+    used = []
+
+    def fail(command, source, *args, **kwargs):
+        used.append(source)
+        raise OSError('encoder crashed')
+
+    monkeypatch.setattr(engine, '_run_variant', fail)
+    assert process(photo, Options(mode='visual')).error
+    assert used and used[0].parent.parent == work
+    assert not list(work.iterdir())
+
+
+@pytest.mark.parametrize('mode', ['visual', 'compact'])
+def test_lossy_with_diacritics_in_temp_folder(photo, monkeypatch, tmp_path, mode):
+    work = tmp_path / 'Ionuț Ștefan'
+    work.mkdir()
+    monkeypatch.setattr(tempfile, 'tempdir', str(work))
+    result = process(photo, Options(mode=mode))
+    assert not result.error, result.error
+
+
+def test_abandoned_pixel_folders_are_removed(photo, monkeypatch, tmp_path):
+    work = tmp_path / 'tmp'
+    work.mkdir()
+    monkeypatch.setattr(tempfile, 'tempdir', str(work))
+    stale, fresh, other = work / '.fxjpeg-old', work / '.fxjpeg-new', work / 'altceva'
+    for folder in (stale, fresh, other):
+        folder.mkdir()
+        (folder / 'pixels.ppm').write_bytes(b'x')
+    old = time.time() - 7200
+    for folder in (stale, other):
+        os.utime(folder, (old, old))
+    discover([photo.parent / 'nothing-here'])
+    assert not stale.exists() and fresh.is_dir() and other.is_dir()
 
 
 def shrinking_photo(tmp_path):
@@ -279,6 +336,79 @@ def shrinking_photo(tmp_path):
         draw.line([(0, y), (900, y)], fill=(40 + y % 180, 90 + y % 60, 160 - y % 110))
     image.save(path, quality=97)
     return path
+
+
+def test_imperceptible_reaches_the_score(tmp_path):
+    from fxjpeg import engine
+    path = shrinking_photo(tmp_path)
+    result = process(path, Options(mode='imperceptible'))
+    assert not result.error, result.error
+    assert result.after < result.before
+    with Image.open(path) as a, Image.open(result.output) as b:
+        assert not b.info.get('progressive') and JpegImagePlugin.get_sampling(b) == 2
+        a.convert('RGB').save(tmp_path / 'a.ppm')
+        b.convert('RGB').save(tmp_path / 'b.ppm')
+    out = subprocess.run([engine.ssimulacra2_path(), str(tmp_path / 'a.ppm'), str(tmp_path / 'b.ppm')],
+                         capture_output=True, text=True, check=True)
+    assert float(out.stdout.split()[-1]) >= 85.0
+
+
+def test_imperceptible_resizes(tmp_path):
+    result = process(shrinking_photo(tmp_path), Options(mode='imperceptible', max_edge=300))
+    assert not result.error, result.error
+    assert result.status == 'Redimensionat'
+    with Image.open(result.output) as image:
+        assert image.size == (300, 200) and not image.info.get('progressive')
+
+
+def test_imperceptible_with_diacritics_in_temp_folder(tmp_path, monkeypatch):
+    work = tmp_path / 'Ionuț Ștefan'
+    work.mkdir()
+    monkeypatch.setattr(tempfile, 'tempdir', str(work))
+    result = process(shrinking_photo(tmp_path), Options(mode='imperceptible'))
+    assert not result.error, result.error
+
+
+def test_photo_too_large_for_the_metric_uses_a_fixed_distance(tmp_path, monkeypatch):
+    from fxjpeg import engine, lossy
+    monkeypatch.setattr(lossy, 'physical_memory', lambda: 1)
+    commands, real = [], engine._run_variant
+
+    def spy(command, source, target, cancelled=None, cwd=None):
+        commands.append(command)
+        real(command, source, target, cancelled, cwd)
+
+    monkeypatch.setattr(engine, '_run_variant', spy)
+    result = process(shrinking_photo(tmp_path), Options(mode='imperceptible'))
+    assert not result.error, result.error
+    assert len(commands) == 1 and commands[0][commands[0].index('-d') + 1] == '0.45'
+
+
+def test_imperceptible_keeps_the_original_it_cannot_shrink(tmp_path):
+    path = tmp_path / 'mic.jpg'
+    Image.effect_noise((200, 150), 60).convert('RGB').save(path, quality=30, subsampling=2)
+    original = digest(path)
+    result = process(path, Options(mode='imperceptible'))
+    assert not result.error, result.error
+    assert result.status == 'Copie identică' and digest(result.output) == original
+
+
+def test_cancel_during_search_leaves_nothing(photo, monkeypatch, tmp_path):
+    from fxjpeg import engine
+    work = tmp_path / 'tmp'
+    work.mkdir()
+    monkeypatch.setattr(tempfile, 'tempdir', str(work))
+    stopped, ran = threading.Event(), []
+
+    def run(command, source, target, cancelled=None, cwd=None):
+        ran.append(command)
+        stopped.set()
+        raise engine.Cancelled('oprit')
+
+    monkeypatch.setattr(engine, '_run_variant', run)
+    with pytest.raises(engine.Cancelled):
+        process(photo, Options(mode='imperceptible'), cancelled=stopped.is_set)
+    assert ran and not list(work.iterdir()) and not list(photo.parent.glob('.fxjpeg-*'))
 
 
 def test_replace_keeps_a_verified_backup_and_undo_restores_it(tmp_path):
@@ -331,3 +461,80 @@ def test_copy_mode_writes_no_backup(tmp_path):
     assert not result.error, result.error
     assert result.backup is None
     assert not (tmp_path / engine.BACKUP_FOLDER).exists()
+
+
+def test_parallel_backups_never_share_a_name(tmp_path):
+    from fxjpeg import engine
+    folder = tmp_path / 'b'
+    folder.mkdir()
+    (folder / 'a.jpg').write_bytes(b'old')
+    with ThreadPoolExecutor(8) as pool:
+        names = list(pool.map(lambda i: engine._claim_name(folder, 'a.jpg' if i % 2 else 'a (2).jpg'), range(40)))
+    assert len(set(names)) == 40 and (folder / 'a.jpg').read_bytes() == b'old'
+
+
+def test_backup_uses_a_claimed_name(tmp_path, monkeypatch):
+    from fxjpeg import engine
+    path = shrinking_photo(tmp_path)
+    claimed = []
+    real = engine._claim_name
+    monkeypatch.setattr(engine, '_claim_name', lambda folder, name: claimed.append(name) or real(folder, name))
+    result = process(path, Options(replace=True))
+    assert result.backup and claimed == ['peisaj.jpg']
+
+
+def test_same_names_into_one_folder_are_both_kept(tmp_path):
+    target = tmp_path / 'livrare'
+    target.mkdir()
+    outputs = []
+    for sub in ('x', 'y'):
+        (tmp_path / sub).mkdir()
+        path = shrinking_photo(tmp_path / sub)
+        result = process(path, Options(copy_folder=str(target)))
+        assert not result.error, result.error
+        outputs.append(result.output.name)
+    assert outputs == ['peisaj.jpg', 'peisaj (2).jpg']
+
+
+def test_lossless_without_gain_says_try_visual(photo):
+    first = process(photo, Options())
+    again = process(first.output, Options())
+    assert not again.error and again.after == again.before
+    assert again.status == 'Deja optimizat — încearcă Vizual'
+    assert again.output.read_bytes() == first.output.read_bytes()
+    replaced = process(first.output, Options(replace=True))
+    assert replaced.status == 'Deja optimizat — încearcă Vizual' and not replaced.backup
+
+
+def test_a_candidate_that_cannot_win_is_not_decoded(photo, monkeypatch):
+    from fxjpeg import engine
+    monkeypatch.setattr(engine, 'lossless_variants', lambda: [('bigger', ['fake'])])
+    monkeypatch.setattr(engine, '_run_variant',
+                        lambda command, source, target, cancelled=None: target.write_bytes(b'x' * 10_000_000))
+    result = process(photo, Options())
+    assert not result.error, result.error
+    assert result.output.read_bytes() == photo.read_bytes()
+
+
+CMYK_PROFILE = '/System/Library/ColorSync/Profiles/Generic CMYK Profile.icc'
+
+
+@pytest.mark.skipif(not os.path.exists(CMYK_PROFILE), reason='no CMYK profile on this system')
+@pytest.mark.parametrize('mode', ['imperceptible', 'visual', 'compact'])
+def test_cmyk_with_a_profile_keeps_exif_and_xmp(tmp_path, mode):
+    path = tmp_path / 'tipar.jpg'
+    exif = Image.Exif()
+    exif[274] = 6
+    exif[315] = 'Autor'
+    exif[33432] = '(c) Studio'
+    with open(CMYK_PROFILE, 'rb') as handle:
+        profile = handle.read()
+    Image.effect_noise((600, 400), 40).convert('CMYK').save(
+        path, quality=100, exif=exif, icc_profile=profile, xmp=b'<x:xmpmeta><dc:rights>Studio</dc:rights></x:xmpmeta>')
+    result = process(path, Options(mode=mode, max_edge=300))
+    assert not result.error, result.error
+    with Image.open(result.output) as image:
+        assert image.mode == 'RGB' and image.size == (200, 300)
+        assert image.getexif()[315] == 'Autor' and image.getexif()[33432] == '(c) Studio'
+        assert image.getexif().get(274, 1) == 1
+        assert b'<dc:rights>Studio</dc:rights>' in image.info['xmp']

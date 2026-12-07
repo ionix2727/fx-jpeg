@@ -8,28 +8,15 @@ import subprocess
 import sys
 import tempfile
 import time
-from io import BytesIO
-import math
-from PIL import Image, ImageOps, ImageChops, ImageStat, JpegImagePlugin
+from PIL import Image
+from .lossy import TEMP_PREFIX, clean_stale_workdirs, encode_lossy
 
 OUTPUT_FOLDER = 'FX JPEG — Optimizate'
 # Replace mode keeps the original here until the batch is undone or deleted.
 BACKUP_FOLDER = 'FX JPEG — Originale'
 EXTENSIONS = {'.jpg', '.jpeg'}
-# Leftovers of an interrupted run live next to the photo with this prefix.
-TEMP_PREFIX = '.fxjpeg-'
 # Old enough that a temp still owned by a live run is never removed.
 TEMP_MAX_AGE = 3600
-# Visual mode shrinks as far as it can while keeping this fidelity, measured as
-# PSNR against the decoded source so chroma layout and detail stay faithful.
-VISUAL_PSNR_FLOOR = 40.0
-COMPACT_PSNR_FLOOR = 33.0
-VISUAL_QUALITIES = (70, 74, 78, 82, 86, 90, 95)
-COMPACT_QUALITIES = (52, 58, 65, 72, 80, 88, 95)
-VISUAL_PRESETS = {'visual': (VISUAL_PSNR_FLOOR, VISUAL_QUALITIES),
-                  'compact': (COMPACT_PSNR_FLOOR, COMPACT_QUALITIES)}
-
-
 @dataclass(frozen=True)
 class Options:
     replace: bool = False
@@ -38,12 +25,12 @@ class Options:
     copy_folder: Optional[str] = None
 
     def validate(self):
-        if self.mode not in {'lossless', 'visual', 'compact'}:
+        if self.mode not in {'lossless', 'imperceptible', 'visual', 'compact'}:
             raise ValueError('Mod de compresie necunoscut.')
         if self.max_edge is not None and not 64 <= self.max_edge <= 30000:
             raise ValueError('Latura maximă trebuie să fie între 64 și 30.000 px.')
         if self.mode == 'lossless' and self.max_edge:
-            raise ValueError('Redimensionarea necesită modul Calitate vizuală.')
+            raise ValueError('Redimensionarea necesită un mod cu pierderi.')
 
 
 @dataclass
@@ -65,36 +52,30 @@ class Cancelled(Exception):
     '''The caller asked an in-flight optimization to stop.'''
 
 
-def jpegtran_path():
-    name = 'jpegtran.exe' if sys.platform == 'win32' else 'jpegtran'
-    bundled = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent)) / 'bin' / name
-    if bundled.is_file():
-        return str(bundled)
-    found = shutil.which(name)
-    if not found and sys.platform == 'darwin':
-        for candidate in ('/opt/homebrew/bin/jpegtran', '/usr/local/bin/jpegtran'):
-            if Path(candidate).is_file():
-                return candidate
-    return found
-
-
-def mozjpeg_path():
-    name = 'mozjpegtran.exe' if sys.platform == 'win32' else 'mozjpegtran'
+def _tool(name):
+    """An engine shipped in bin/ (inside the package or the repo), else one on PATH."""
+    if sys.platform == 'win32':
+        name += '.exe'
     bundled = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent)) / 'bin' / name
     return str(bundled) if bundled.is_file() else shutil.which(name)
 
 
+def mozjpeg_path():
+    return _tool('mozjpegtran')
+
+
+def cjpegli_path():
+    return _tool('cjpegli')
+
+
+def ssimulacra2_path():
+    return _tool('ssimulacra2')
+
+
 def lossless_variants():
-    variants = []
-    turbo, moz = jpegtran_path(), mozjpeg_path()
-    if turbo:
-        variants.extend([
-            ('JPEG standard', [turbo, '-copy', 'all', '-optimize']),
-            ('JPEG progresiv', [turbo, '-copy', 'all', '-optimize', '-progressive']),
-        ])
-    if moz:
-        variants.append(('MozJPEG', [moz, '-copy', 'all', '-optimize', '-progressive']))
-    return variants
+    # MozJPEG gave the smallest file on every test photo, so it is the only one.
+    moz = mozjpeg_path()
+    return [('MozJPEG', [moz, '-copy', 'all', '-optimize', '-progressive'])] if moz else []
 
 
 def _image_signature(image):
@@ -110,45 +91,18 @@ def _image_signature(image):
     return image.mode, image.size, digest.digest(), markers, jfif
 
 
-def _psnr(reference, candidate):
-    '''Peak signal-to-noise ratio of a re-encode against the decoded source.'''
-    reference, candidate = reference.convert('RGB'), candidate.convert('RGB')
-    if reference.size != candidate.size:
-        return 0.0
-    stats = ImageStat.Stat(ImageChops.difference(reference, candidate))
-    mse = sum(value * value for value in stats.rms) / len(stats.rms)
-    return 10 * math.log10(255 ** 2 / mse) if mse > 0 else 99.0
-
-
-def _encode_visual(image, info, exif, subsampling, qualities=VISUAL_QUALITIES, floor=VISUAL_PSNR_FLOOR):
-    '''Smallest re-encode that stays at or above the fidelity floor, else the best one.'''
-    best = None
-    for quality in qualities:
-        buffer = BytesIO()
-        image.save(buffer, 'JPEG', quality=quality, subsampling=subsampling, optimize=True,
-                   progressive=True, exif=exif.tobytes(),
-                   icc_profile=info.get('icc_profile'), xmp=info.get('xmp', b''))
-        data = buffer.getvalue()
-        with Image.open(BytesIO(data)) as check:
-            score = _psnr(image, check)
-        best = data
-        if score >= floor:
-            return data
-    return best
-
-
 def _check(cancelled):
     if cancelled is not None and cancelled():
         raise Cancelled('Operațiunea a fost oprită.')
 
 
-def _run_variant(command, source, target, cancelled=None):
+def _run_variant(command, source, target, cancelled=None, cwd=None):
     flags = subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' else 0
     # Streams also support Unicode paths with Windows jpegtran builds; stderr goes
     # to an unnamed file so a polling parent can never deadlock on a full pipe.
     with source.open('rb') as input_file, target.open('wb') as output_file, tempfile.TemporaryFile() as errors:
         child = subprocess.Popen(command, stdin=input_file, stdout=output_file,
-                                 stderr=errors, creationflags=flags)
+                                 stderr=errors, creationflags=flags, cwd=cwd)
         deadline = time.monotonic() + 300
         try:
             while child.poll() is None:
@@ -184,17 +138,18 @@ def _optimize_lossless(source, target, signature, report, cancelled=None):
             report(0.1 + 0.8 * index / len(variants), f'Compar {label} · {index + 1}/{len(variants)}')
             try:
                 _run_variant(command, source, candidate, cancelled)
-                report(0.1 + 0.8 * (index + 0.6) / len(variants), f'Verific pixelii · {label}')
-                with Image.open(candidate) as check:
-                    if check.format != 'JPEG' or _image_signature(check) != signature:
-                        raise ValueError('Pixelii sau metadatele diferă de original.')
+                length = candidate.stat().st_size
+                # Only a candidate that would be published is worth decoding.
+                if length < best_size:
+                    report(0.1 + 0.8 * (index + 0.6) / len(variants), f'Verific pixelii · {label}')
+                    with Image.open(candidate) as check:
+                        if check.format != 'JPEG' or _image_signature(check) != signature:
+                            raise ValueError('Pixelii sau metadatele diferă de original.')
+                    shutil.copyfile(candidate, target)
+                    best_size = length
             except (OSError, ValueError, subprocess.SubprocessError) as error:
                 failures.append(f'{label}: {error}')
                 continue
-            length = candidate.stat().st_size
-            if length < best_size:
-                shutil.copyfile(candidate, target)
-                best_size = length
             valid += 1
         if not valid:
             raise RuntimeError('Nicio variantă nu a trecut verificarea. ' + '; '.join(failures))
@@ -212,6 +167,7 @@ def _remove_stale_temp(path):
 
 
 def discover(paths, recursive=True):
+    clean_stale_workdirs(TEMP_MAX_AGE)
     files, seen = [], set()
     for raw in paths:
         path = Path(raw)
@@ -250,16 +206,10 @@ def _unique_name(folder, name):
     return target
 
 
-def _unique_output(source):
-    folder = source.parent / OUTPUT_FOLDER
-    folder.mkdir(exist_ok=True)
-    return _unique_name(folder, source.name)
-
-
-def _claim_output(source):
-    """Reserve a free result name atomically; an existing result is never reused."""
+def _claim_name(folder, name):
+    """Create an empty file under a free name; parallel photos can never pick the same one."""
     for _ in range(1000):
-        target = _unique_output(source)
+        target = _unique_name(folder, name)
         try:
             with target.open('xb'):
                 pass
@@ -267,6 +217,12 @@ def _claim_output(source):
             continue
         return target
     raise RuntimeError('Nu am putut rezerva un nume pentru rezultat.')
+
+
+def _claim_output(source):
+    folder = source.parent / OUTPUT_FOLDER
+    folder.mkdir(exist_ok=True)
+    return _claim_name(folder, source.name)
 
 
 def _file_hash(path):
@@ -281,10 +237,10 @@ def _backup_original(source):
     """Copy the original aside before it is replaced, so the batch can be undone."""
     folder = source.parent / BACKUP_FOLDER
     folder.mkdir(exist_ok=True)
-    target = _unique_name(folder, source.name)
-    digest = _file_hash(source)
-    shutil.copy2(source, target)
+    target = _claim_name(folder, source.name)
     try:
+        digest = _file_hash(source)
+        shutil.copy2(source, target)
         if _file_hash(target) != digest:
             raise RuntimeError('Copia de siguranță nu este identică cu originalul.')
     except BaseException:
@@ -340,38 +296,24 @@ def process(source, options, progress=None, cancelled=None):
         fd, name = tempfile.mkstemp(prefix=TEMP_PREFIX, suffix='.jpg', dir=source.parent)
         os.close(fd)
         temp = Path(name)
-        resized = False
+        resized, reencoded, expected_size = False, False, original_size
         _check(cancelled)
         if options.mode == 'lossless':
             _optimize_lossless(source, temp, signature, report, cancelled)
         else:
-            report(0.2, 'Redimensionez și recodez')
-            with Image.open(source) as image:
-                info = image.info.copy()
-                sampling = JpegImagePlugin.get_sampling(image)
-                image = ImageOps.exif_transpose(image)
-                old_size = image.size
-                if options.max_edge:
-                    image.thumbnail((options.max_edge, options.max_edge), Image.Resampling.LANCZOS)
-                resized = image.size != old_size
-                if image.mode not in ('RGB', 'L', 'CMYK'):
-                    image = image.convert('RGB')
-                exif = image.getexif()
-                # Remove stale embedded thumbnails and dimension fields after resizing.
-                if resized:
-                    for tag in (256, 257, 40962, 40963):
-                        if tag in exif:
-                            del exif[tag]
-                    if 34665 in exif:
-                        nested = exif.get_ifd(34665)
-                        nested[40962], nested[40963] = image.size
-                subsampling = sampling if image.mode == 'RGB' and sampling in (0, 1, 2) else 0
-                floor, qualities = VISUAL_PRESETS[options.mode]
-                temp.write_bytes(_encode_visual(image, info, exif, subsampling, qualities, floor))
+            encoder = cjpegli_path()
+            metric = ssimulacra2_path() if options.mode == 'imperceptible' else None
+            if not encoder or (options.mode == 'imperceptible' and not metric):
+                raise RuntimeError('Lipsește motorul de optimizare. Reinstalează aplicația.')
+            resized, reencoded, expected_size = encode_lossy(
+                source, temp, options.mode, options.max_edge, report, cancelled, _run_variant, encoder, metric)
         report(0.92, 'Verific rezultatul final')
         with Image.open(temp) as check:
             check.load()
             if check.format != 'JPEG' or (options.mode == 'lossless' and check.size != original_size):
+                raise RuntimeError('Verificarea rezultatului a eșuat.')
+            # TVs reject large progressive files, so a re-encode must come out sequential.
+            if reencoded and (check.info.get('progressive') or check.size != expected_size):
                 raise RuntimeError('Verificarea rezultatului a eșuat.')
             if options.mode == 'lossless' and _image_signature(check) != signature:
                 raise RuntimeError('Rezultatul final nu este identic cu originalul.')
@@ -381,8 +323,10 @@ def process(source, options, progress=None, cancelled=None):
         if (current.st_size, current.st_mtime_ns, current.st_ino) != (initial.st_size, initial.st_mtime_ns, initial.st_ino):
             raise RuntimeError('Originalul a fost modificat în timpul procesării. Nu a fost înlocuit.')
         improved = after < before or resized
+        # Lossless has nothing left to give: point to the mode that still can.
+        unchanged = 'Deja optimizat — încearcă Vizual' if options.mode == 'lossless' else None
         if not improved and options.replace:
-            return Result(source, source, before, before, 'Deja optimizat')
+            return Result(source, source, before, before, unchanged or 'Deja optimizat')
         if not improved:
             shutil.copyfile(source, temp)
             after = before
@@ -405,12 +349,7 @@ def process(source, options, progress=None, cancelled=None):
             target = source
         else:
             if options.copy_folder:
-                target = _unique_name(Path(options.copy_folder), source.name)
-                try:
-                    with target.open('xb'):
-                        pass
-                except FileExistsError:
-                    raise RuntimeError('Fișierul există deja în folderul destinație. Alege alt folder.') from None
+                target = _claim_name(Path(options.copy_folder), source.name)
                 try:
                     shutil.copy2(temp, target)
                 except Exception:
@@ -426,7 +365,8 @@ def process(source, options, progress=None, cancelled=None):
                 except Exception:
                     target.unlink(missing_ok=True)
                     raise
-        result = Result(source, target, before, after, 'Redimensionat' if resized else 'Optimizat' if improved else 'Copie identică')
+        status = 'Redimensionat' if resized else 'Optimizat' if improved else unchanged or 'Copie identică'
+        result = Result(source, target, before, after, status)
         if backup is not None:
             current = target.stat()
             result.backup = backup

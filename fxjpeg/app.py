@@ -1,20 +1,30 @@
+import os
 import platform
 import sys
-from math import cos, pi, sin
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from math import ceil, cos, pi, sin
 from pathlib import Path
 from PySide6.QtCore import Qt, QThread, QTimer, Signal, QUrl, QSettings, QPointF, QRectF, QSize
 from PySide6.QtGui import (QAction, QColor, QDesktopServices, QFont, QGuiApplication, QIcon,
-    QKeySequence, QPainter, QPainterPath, QPalette, QPen, QPixmap, QPolygonF)
+    QKeySequence, QShortcut, QPainter, QPainterPath, QPalette, QPen, QPixmap, QPolygonF)
 from PySide6.QtWidgets import (QApplication, QDialog, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-    QLabel, QPushButton, QToolButton, QFileDialog, QComboBox, QCheckBox, QSpinBox, QSlider,
+    QLabel, QPushButton, QToolButton, QFileDialog, QComboBox, QCheckBox, QSpinBox, QScrollArea, QButtonGroup, QGridLayout,
     QTableWidget,
     QTableWidgetItem, QHeaderView, QProgressBar, QMenu, QMessageBox, QFrame, QAbstractItemView,
     QSizePolicy)
 from . import APP_NAME, APP_VERSION, COPYRIGHT, RELEASES_URL, REPO
-from . import updater
-from .engine import Options, Cancelled, discover, process, lossless_variants, undo_batch
+from . import selftest, updater
+from .engine import (Options, Cancelled, discover, process, lossless_variants, undo_batch, cjpegli_path,
+                     ssimulacra2_path)
 from .i18n import LANGUAGES, language, set_language, t
 from .macapp import blend_titlebar, set_app_name, set_bundle_info, set_dark_appearance
+
+
+def number(value, digits):
+    """The decimal mark of the interface language: only English uses a point."""
+    text = f'{value:.{digits}f}'
+    return text if language() == 'en' else text.replace('.', ',')
 
 
 def size_text(value):
@@ -22,7 +32,7 @@ def size_text(value):
     value = abs(value)
     for unit in ('B', 'KB', 'MB', 'GB'):
         if value < 1000 or unit == 'GB':
-            return f'{sign}{value:.1f} {unit}' if unit != 'B' else f'{sign}{value} B'
+            return f'{sign}{number(value, 1)} {unit}' if unit != 'B' else f'{sign}{value} B'
         value /= 1000
 
 
@@ -30,10 +40,10 @@ def savings_text(value):
     sign = '−' if value < 0 else ''
     amount = abs(value)
     if amount >= 1_000_000_000:
-        return f'{sign}{amount / 1_000_000_000:.2f} GB'
+        return f'{sign}{number(amount / 1_000_000_000, 2)} GB'
     if 0 < amount < 10_000:
         return f'{sign}{amount / 1_000_000:.4f} MB'
-    return f'{sign}{amount / 1_000_000:.2f} MB'
+    return f'{sign}{number(amount / 1_000_000, 2)} MB'
 
 
 WEBSITE_URL = 'https://www.fxstudio.ro'
@@ -48,6 +58,7 @@ SOCIAL_LINKS = (
 WORK_KEYS = {
     'Citesc fotografia': 'work_reading',
     'Redimensionez și recodez': 'work_resizing',
+    'Caut calitatea': 'work_searching',
     'Verific rezultatul final': 'work_verifying',
     'Salvez rezultatul verificat': 'work_saving',
 }
@@ -56,8 +67,43 @@ RESULT_KEYS = {
     'Redimensionat': 'state_resized',
     'Copie identică': 'state_same',
     'Deja optimizat': 'state_already',
+    'Deja optimizat — încearcă Vizual': 'state_try_visual',
     'Eroare': 'state_error',
 }
+
+
+# The engine and the libraries under it report in Romanian or English.
+ERROR_KEYS = (
+    ('Fișierul nu este un JPEG valid', 'err_not_jpeg'),
+    ('cannot identify image file', 'err_not_jpeg'),
+    ('image file is truncated', 'err_not_jpeg'),
+    ('Nicio variantă', 'err_verify'),
+    ('Pixelii sau metadatele', 'err_verify'),
+    ('Verificarea rezultatului', 'err_verify'),
+    ('Rezultatul final nu este identic', 'err_verify'),
+    ('Originalul a fost modificat', 'err_changed'),
+    ('fotografia a fost modificată', 'err_changed'),
+    ('Copia de siguranță', 'err_backup'),
+    ('copia de siguranță', 'err_backup'),
+    ('Lipsește motorul', 'err_engine'),
+    ('Latura maximă', 'err_edge'),
+    ('Redimensionarea necesită', 'err_edge'),
+    ('Metadatele fotografiei', 'err_metadata'),
+    ('Nu am putut rezerva', 'err_name'),
+    ('Legăturile simbolice', 'err_symlink'),
+    ('[Errno 28]', 'err_disk_full'),
+    ('[Errno 13]', 'err_permission'),
+    ('[WinError 5]', 'err_permission'),
+    ('[Errno 2]', 'err_missing'),
+)
+
+
+def error_text(message):
+    """A short reason in the interface language; unknown messages are just 'Error'."""
+    for start, key in ERROR_KEYS:
+        if message.startswith(start):
+            return t(key)
+    return t('state_error')
 
 
 def status_text(status):
@@ -75,6 +121,16 @@ def work_text(label):
     if label.startswith('Verific pixelii · '):
         return t('work_pixels', label=label[len('Verific pixelii · '):])
     return label
+
+
+def eta_text(elapsed, fraction):
+    """Time left, once there is enough of the batch behind to judge from."""
+    if elapsed < 3 or not 0.05 <= fraction < 1:
+        return ''
+    remaining = elapsed * (1 - fraction) / fraction
+    if remaining < 60:
+        return t('eta_seconds', n=round(remaining))
+    return t('eta_minutes', n=ceil(remaining / 60))
 
 
 def social_icon(kind, size=18):
@@ -137,7 +193,9 @@ def globe_icon(color, size=18):
 
 THEME_KINDS = ('auto', 'light', 'dark')
 THEME_KEYS = ('theme_auto', 'theme_light', 'theme_dark')
-MODE_KEYS = ('mode_lossless', 'mode_visual', 'mode_compact')
+MODE_KEYS = ('mode_lossless', 'mode_imperceptible', 'mode_visual', 'mode_compact')
+WHY_KEYS = ('why_lossless', 'why_imperceptible', 'why_visual', 'why_compact')
+MODES = ('lossless', 'imperceptible', 'visual', 'compact')
 
 
 def theme_icon(kind, color, size=18):
@@ -248,6 +306,59 @@ class ElidedLabel(QLabel):
         self.setToolTip(self._full if shown != self._full else '')
 
 
+class ModeSelector(QWidget):
+    """The four levels, all visible, in a 2×2 grid; exactly one is checked."""
+    valueChanged = Signal(int)
+
+    def __init__(self, keys):
+        super().__init__()
+        self.keys = keys
+        self.group = QButtonGroup(self)
+        self.group.setExclusive(True)
+        grid = QGridLayout(self)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setSpacing(6)
+        self.buttons = []
+        for index, key in enumerate(keys):
+            button = QPushButton(t(key))
+            button.setObjectName('mode')
+            button.setCheckable(True)
+            self.group.addButton(button, index)
+            grid.addWidget(button, index // 2, index % 2)
+            self.buttons.append(button)
+        self.group.idToggled.connect(self._toggled)
+
+    def _toggled(self, index, checked):
+        if checked:
+            self.valueChanged.emit(index)
+
+    def value(self):
+        return self.group.checkedId()
+
+    def setValue(self, index):
+        self.buttons[index].setChecked(True)
+
+    def maximum(self):
+        return len(self.keys) - 1
+
+    def text(self):
+        return self.buttons[self.value()].text()
+
+    def retranslate(self):
+        for key, button in zip(self.keys, self.buttons, strict=True):
+            button.setText(t(key))
+
+
+def settings_store():
+    """Where the preferences live; tests point it somewhere else."""
+    return QSettings('FXStudio', 'FX JPEG')
+
+
+def worker_count():
+    """Photos processed at once: two cores stay free, and six already saturate a disk."""
+    return min(max((os.cpu_count() or 1) - 2, 1), 6)
+
+
 class Worker(QThread):
     item = Signal(int, object)
     progress = Signal(int, float, str)
@@ -257,17 +368,30 @@ class Worker(QThread):
         self.files, self.options = files, options
 
     def run(self):
-        for index, path in enumerate(self.files):
-            if self.isInterruptionRequested():
-                break
-            def report(fraction, label, index=index):
+        def work(index, path):
+            def report(fraction, label):
                 self.progress.emit(index, fraction, label)
-            try:
-                result = process(path, self.options, progress=report,
-                                 cancelled=self.isInterruptionRequested)
-            except Cancelled:
-                break  # stopped mid-photo: it has no result to show
-            self.item.emit(index, result)
+            # After a stop, queued photos end here at once: process() checks first.
+            return process(path, self.options, progress=report, cancelled=self.isInterruptionRequested)
+
+        with ThreadPoolExecutor(worker_count()) as pool:
+            jobs = {pool.submit(work, index, path): index for index, path in enumerate(self.files)}
+            for job in as_completed(jobs):
+                try:
+                    result = job.result()
+                except Cancelled:
+                    continue  # stopped mid-photo: it has no result to show
+                self.item.emit(jobs[job], result)
+
+
+class SelfCheck(QThread):
+    """The disk image has no installer step, so every launch confirms the package works."""
+    broken = Signal(list)
+
+    def run(self):
+        found = selftest.problems()
+        if found:
+            self.broken.emit(found)
 
 
 class Scanner(QThread):
@@ -307,6 +431,7 @@ LIGHT = {
     'primary_off_text': '#F2F6F4',
     'tip_bg': '#111C18',
     'tip_text': '#FFFFFF',
+    'link': '#0F766E',
     'track': '#E7EBE7',
     'scroll_hover': '#AEB9B1',
 }
@@ -331,6 +456,7 @@ DARK = {
     'primary_off_text': '#84938B',
     'tip_bg': '#E8EEEA',
     'tip_text': '#111C18',
+    'link': '#2DD4BF',
     'track': '#28312C',
     'scroll_hover': '#54635B',
 }
@@ -360,7 +486,7 @@ QLabel#metric {{ font-size: 22px; font-weight: 600; color: {ink}; }}
 QLabel#metricAccent {{ font-size: 22px; font-weight: 600; color: {accent}; }}
 QLabel#aboutName {{ font-size: 24px; font-weight: 800; color: {ink}; }}
 QFrame#card, QFrame#panel, QFrame#footer {{ background: {surface}; border: 1px solid {line}; border-radius: 12; }}
-QFrame#creditsBar {{ background: transparent; border: 0; border-top: 1px solid {line}; }}
+QScrollArea#panelScroll, QWidget#panelBody {{ background: transparent; border: 0; }}
 QPushButton {{ background: {surface}; border: 1px solid {line}; border-radius: 8px; padding: 8px 14px; font-weight: 600; color: {ink}; }}
 QPushButton:hover {{ background: {soft}; border-color: {primary}; color: {ink}; }}
 QPushButton:focus {{ border-color: {primary}; }}
@@ -370,6 +496,10 @@ QPushButton#primary {{ background: {primary}; border: 1px solid {primary}; color
 QPushButton#primary:hover {{ background: {primary_hover}; border-color: {primary_hover}; }}
 QPushButton#primary:focus {{ border: 1px solid {primary}; }}
 QPushButton#primary:disabled {{ background: {primary_off}; border-color: {primary_off}; color: {primary_off_text}; }}
+QPushButton#mode {{ padding: 7px 4px; font-size: 12px; }}
+QPushButton#mode:checked {{ background: {primary}; border-color: {primary}; color: #FFFFFF; }}
+QPushButton#mode:focus {{ border: 2px solid {primary}; }}
+QPushButton#mode:checked:disabled {{ background: {primary_off}; border-color: {primary_off}; color: {primary_off_text}; }}
 QPushButton#quiet {{ background: transparent; border: none; color: {muted}; padding: 7px 10px; }}
 QPushButton#quiet:hover {{ color: {primary}; background: {primary_soft}; }}
 QPushButton#quiet:focus {{ border: 1px solid {primary}; }}
@@ -387,8 +517,8 @@ QScrollBar::handle:vertical {{ background: {line_strong}; border-radius: 4px; mi
 QScrollBar::handle:vertical:hover {{ background: {scroll_hover}; }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}
-QPushButton#link {{ background: transparent; border: 0; color: {primary}; padding: 2px 3px; font-size: 11px; font-weight: 600; }}
-QPushButton#link:hover {{ color: {primary_hover}; }}
+QPushButton#link {{ background: transparent; border: 0; color: {link}; padding: 2px 3px; font-size: 11px; font-weight: 600; }}
+QPushButton#link:hover {{ color: {ink}; }}
 QPushButton#link:focus {{ border: 1px solid {primary}; border-radius: 4px; }}
 QPushButton#coffee {{ background: {surface}; border: 1px solid {line_strong}; border-radius: 7px; color: {ink_soft}; padding: 4px 10px; font-size: 11px; font-weight: 600; }}
 QPushButton#coffee:hover {{ border-color: {primary}; background: {soft}; color: {ink}; }}
@@ -685,27 +815,39 @@ class UpdateDialog(QDialog):
 class Window(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.files, self.results, self.undoable = [], [], []
+        self.files, self.undoable = [], []
+        # By table row: photos finish in any order.
+        self.results, self.fractions = {}, {}
+        self.working = {}  # row -> engine label of a photo being processed
+        self.started, self.eta, self.eta_at = None, '', 0.0
         self.worker = self.scanner = None
         self.busy = False
         self.update_check = None
+        self.self_check = None
         self.copy_folder = None
         self.choosing_folder = False
         self._status = ('status_ready', {}, None)
-        self.settings = QSettings('FXStudio', 'FX JPEG')
+        self.settings = settings_store()
         saved_language = self.settings.value('language', LANGUAGES[0][0])
         set_language(saved_language if isinstance(saved_language, str) else LANGUAGES[0][0])
         self.setWindowTitle(t('window_title'))
-        self.resize(1180, 880)
-        # The develop panel needs its full height to keep helper text out of the
-        # controls; below this the window would squeeze the labels together.
-        self.setMinimumSize(940, 840)
+        # Fits a 1366×768 laptop and Full HD scaled to 150%; the settings panel scrolls.
+        self.setMinimumSize(900, 600)
+        screen = QGuiApplication.primaryScreen()
+        area = screen.availableGeometry() if screen else None
+        if area is None:
+            self.resize(1180, 840)
+        else:
+            # resize() excludes the title bar: leave room for it and centre the window.
+            self.resize(min(1180, area.width() - 40), min(840, area.height() - 80))
+            self.move(area.x() + max(0, (area.width() - self.width()) // 2),
+                      area.y() + max(0, (area.height() - self.height() - 40) // 2))
         self.setAcceptDrops(True)
         root = QWidget()
         self.setCentralWidget(root)
         layout = QVBoxLayout(root)
-        layout.setContentsMargins(28, 18, 28, 0)
-        layout.setSpacing(14)
+        layout.setContentsMargins(24, 12, 24, 12)
+        layout.setSpacing(10)
 
         self.build_menu()
 
@@ -717,6 +859,7 @@ class Window(QMainWindow):
         top.addWidget(self.brand)
         top.addWidget(self.tagline, 0, Qt.AlignmentFlag.AlignBottom)
         top.addStretch()
+        top.addWidget(link_button('fxstudio.ro', WEBSITE_URL))
         try:
             saved_theme = int(self.settings.value('theme', 0))
         except (TypeError, ValueError):
@@ -758,7 +901,8 @@ class Window(QMainWindow):
         table_card = QFrame()
         table_card.setObjectName('card')
         table_layout = QVBoxLayout(table_card)
-        table_layout.setContentsMargins(0, 0, 0, 0)
+        # Inset so the square table never pokes out of the card's rounded corners.
+        table_layout.setContentsMargins(1, 1, 1, 10)
         table_layout.setSpacing(0)
         table_head = QHBoxLayout()
         table_head.setContentsMargins(16, 13, 16, 11)
@@ -773,19 +917,26 @@ class Window(QMainWindow):
         self.table.setHorizontalHeaderLabels([t('col_photo'), t('col_original'), t('col_result'), t('col_state')])
         self.table.setAccessibleName(t('col_photo'))
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        for column in (1, 2):
-            self.table.setColumnWidth(column, 92)
-        self.table.setColumnWidth(3, 125)
+        for column, width in ((1, 84), (2, 130), (3, 160)):
+            self.table.setColumnWidth(column, width)
         self.table.horizontalHeader().setHighlightSections(False)
         self.table.horizontalHeader().setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self.table.verticalHeader().hide()
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.table.setShowGrid(False)
+        # Camera names differ at the end, so cut them in the middle.
+        self.table.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         self.table.setAlternatingRowColors(False)
         self.table.setFrameShape(QFrame.Shape.NoFrame)
         self.table.itemDoubleClicked.connect(self.open_item)
+        for key in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):  # only while the list has focus
+            QShortcut(QKeySequence(key), self.table, self.remove_selected,
+                      context=Qt.ShortcutContext.WidgetShortcut)
+        self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self.table_menu)
+        self.table.itemSelectionChanged.connect(self.update_actions)
         table_layout.addWidget(self.table, 1)
 
         self.empty = QWidget()
@@ -808,28 +959,34 @@ class Window(QMainWindow):
         panel = QFrame()
         panel.setObjectName('panel')
         panel.setFixedWidth(320)
-        panel_layout = QVBoxLayout(panel)
-        panel_layout.setContentsMargins(20, 18, 20, 18)
-        panel_layout.setSpacing(12)
+        frame = QVBoxLayout(panel)
+        frame.setContentsMargins(1, 1, 1, 1)
+        scroll = QScrollArea()
+        scroll.setObjectName('panelScroll')
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        body = QWidget()
+        body.setObjectName('panelBody')
+        scroll.setWidget(body)
+        scroll.viewport().setAutoFillBackground(False)
+        body.setAutoFillBackground(False)
+        frame.addWidget(scroll)
+        panel_layout = QVBoxLayout(body)
+        panel_layout.setContentsMargins(19, 15, 19, 15)
+        panel_layout.setSpacing(10)
         self.develop_label = make_label(t('develop'), 'section')
         panel_layout.addWidget(self.develop_label)
         panel_layout.addWidget(make_rule())
 
-        # One slider, three strengths: the chosen name sits under the track and
-        # the short explanation of what it does sits right beneath it.
+        # Four named levels, with a short explanation of the chosen one beneath.
         self.compression_label = make_label(t('compression'), 'group')
         panel_layout.addWidget(self.compression_label)
-        self.mode = QSlider(Qt.Orientation.Horizontal)
+        self.mode = ModeSelector(MODE_KEYS)
         self.mode.setAccessibleName(t('compression'))
-        self.mode.setRange(0, len(MODE_KEYS) - 1)
-        self.mode.setSingleStep(1)
-        self.mode.setPageStep(1)
-        self.mode.setTickPosition(QSlider.TickPosition.TicksBelow)
-        self.mode.setTickInterval(1)
+        self.mode.setValue(MODES.index('visual'))
         self.mode.valueChanged.connect(self.mode_changed)
         panel_layout.addWidget(self.mode)
-        self.mode_label = make_label(t(MODE_KEYS[0]), 'cardTitle')
-        panel_layout.addWidget(self.mode_label)
         self.explanation = make_label('', 'muted')
         self.explanation.setWordWrap(True)
         self.explanation.setFixedHeight(42)
@@ -882,8 +1039,8 @@ class Window(QMainWindow):
         footer = QFrame()
         footer.setObjectName('footer')
         footer_layout = QVBoxLayout(footer)
-        footer_layout.setContentsMargins(20, 16, 20, 16)
-        footer_layout.setSpacing(12)
+        footer_layout.setContentsMargins(20, 12, 20, 10)
+        footer_layout.setSpacing(8)
 
         summary = QHBoxLayout()
         summary.setSpacing(36)
@@ -927,16 +1084,17 @@ class Window(QMainWindow):
         progress_row.addWidget(self.progress_detail)
         footer_layout.addLayout(progress_row)
 
-        self.completion = make_label('', 'section')
-        self.completion.setWordWrap(True)
-        self.completion.hide()
-        self.completion.setToolTip(t('completion_saved', amount='0 MB', percent=0, count=0))
-        footer_layout.addWidget(self.completion)
-
+        # The result shares the status row, so finishing a batch never shrinks the list.
         bottom = QHBoxLayout()
         bottom.setSpacing(8)
+        self.completion = make_label('', 'cardTitle')
+        self.completion.setWordWrap(True)
+        self.completion.setFixedHeight(32)
+        self.completion.hide()
+        bottom.addWidget(self.completion, 1)
         self.status = ElidedLabel(t('status_ready'))
         self.status.setObjectName('muted')
+        self.status.setFixedHeight(32)
         bottom.addWidget(self.status, 1)
         self.undo = QPushButton(t('undo'))
         self.undo.setObjectName('quiet')
@@ -948,30 +1106,43 @@ class Window(QMainWindow):
         self.reveal.clicked.connect(self.open_results)
         self.reveal.hide()
         bottom.addWidget(self.reveal)
+        for button in (self.undo, self.reveal):
+            button.setFixedHeight(32)  # the same as the texts: appearing moves nothing
         footer_layout.addLayout(bottom)
         layout.addWidget(footer)
 
-        # Credits: a bar of its own, divided from the batch footer by a hairline.
-        credits_bar = QFrame()
-        credits_bar.setObjectName('creditsBar')
-        credits = QHBoxLayout(credits_bar)
-        credits.setContentsMargins(20, 11, 20, 13)
-        credits.setSpacing(6)
-        self.credits_label = make_label(t('credits_label'), 'micro')
-        credits.addWidget(self.credits_label)
-        credits.addWidget(link_button('fxstudio.ro', WEBSITE_URL))
-        credits.addStretch()
-        self.coffee = link_button(t('coffee'), COFFEE_URL, 'coffee')
-        credits.addWidget(self.coffee)
-        credits.addSpacing(6)
-        self.social_buttons = [icon_button(kind, title, url) for kind, title, url in SOCIAL_LINKS]
-        for button in self.social_buttons:
-            credits.addWidget(button)
-        layout.addWidget(credits_bar)
-
+        self.label_actions()
+        self.restore_choices()
         self.mode_changed()
+        self.update_actions()
         self.update_destination_note()
         self.apply_theme()
+
+    def stored_number(self, key, default, low, high):
+        try:
+            value = int(self.settings.value(key, default))
+        except (TypeError, ValueError):
+            return default
+        return value if low <= value <= high else default
+
+    def restore_choices(self):
+        """The last run's choices. Replacing originals is deliberately not restored."""
+        self.mode.setValue(self.stored_number('mode', MODES.index('visual'), 0, len(MODES) - 1))
+        self.edge.setValue(self.stored_number('edge', 2560, 64, 30000))
+        self.resize_check.setChecked(str(self.settings.value('resize', '')).lower() == 'true')
+        folder = self.settings.value('copyFolder', '')
+        if self.stored_number('destination', 0, 0, 2) == 2 and folder and Path(str(folder)).is_dir():
+            self.copy_folder = str(folder)
+            self.destination.blockSignals(True)  # no folder dialog at launch
+            self.destination.setCurrentIndex(2)
+            self.destination.blockSignals(False)
+
+    def save_choices(self):
+        self.settings.setValue('mode', self.mode.value())
+        self.settings.setValue('edge', self.edge.value())
+        self.settings.setValue('resize', 'true' if self.resize_check.isChecked() else 'false')
+        self.settings.setValue('destination', self.destination.currentIndex())
+        self.settings.setValue('copyFolder', self.copy_folder or '')
 
     def check_updates_on_launch(self):
         '''Quiet launch-time check, run after the window is visible.
@@ -1013,6 +1184,8 @@ class Window(QMainWindow):
         self.quit_action.triggered.connect(self.close)
         menu.addAction(self.quit_action)
 
+        self.build_file_menu()
+
         # Help: the usage guide, and where a newer version comes from.
         self.help_menu = self.menuBar().addMenu(t('help'))
         self.help_action = QAction(t('help_guide'), self)
@@ -1031,6 +1204,67 @@ class Window(QMainWindow):
         self.report_bug_action = QAction(t('help_report_bug'), self)
         self.report_bug_action.triggered.connect(self.report_bug)
         self.help_menu.addAction(self.report_bug_action)
+
+    def build_file_menu(self):
+        """Every command of the window, with its keyboard shortcut."""
+        self.file_menu = self.menuBar().addMenu(t('menu_file'))
+
+        def command(shortcuts, slot):
+            action = QAction(self)
+            action.setShortcuts([QKeySequence(s) for s in shortcuts])
+            action.triggered.connect(slot)
+            self.file_menu.addAction(action)
+            return action
+
+        self.add_files_action = command([QKeySequence.StandardKey.Open], lambda: self.add.click())
+        self.add_folder_action = command(['Ctrl+Shift+O'], lambda: self.folder.click())
+        self.file_menu.addSeparator()
+        self.start_action = command(['Ctrl+Return'], lambda: self.start.click())
+        self.stop_action = command(['Esc'], lambda: self.stop.click())
+        self.file_menu.addSeparator()
+        # No shortcut here: the macOS menu bar would take Backspace from text fields.
+        self.remove_action = command([], lambda: self.remove_selected())
+        self.clear_action = command([], lambda: self.clear.click())
+
+    def label_actions(self):
+        self.file_menu.setTitle(t('menu_file'))
+        for action, text in ((self.add_files_action, t('add').lstrip('+ ')), (self.add_folder_action, t('folder')),
+                             (self.start_action, t('start').rstrip(' →')), (self.stop_action, t('stop')),
+                             (self.remove_action, t('remove')), (self.clear_action, t('clear'))):
+            action.setText(text)
+
+    def update_actions(self):
+        for action in (self.add_files_action, self.add_folder_action, self.clear_action):
+            action.setEnabled(not self.busy)
+        self.start_action.setEnabled(not self.busy and bool(self.files))
+        self.stop_action.setEnabled(self.busy)
+        self.remove_action.setEnabled(not self.busy and bool(self.table.selectionModel().selectedRows()))
+
+    def remove_selected(self):
+        if self.busy:  # the running batch refers to rows by number
+            return
+        for row in sorted({index.row() for index in self.table.selectionModel().selectedRows()}, reverse=True):
+            del self.files[row]
+            self.table.removeRow(row)
+            self.results = {r - (r > row): v for r, v in self.results.items() if r != row}
+            self.fractions = {r - (r > row): v for r, v in self.fractions.items() if r != row}
+        self.update_totals()
+
+    def show_in_folder(self, row):
+        result = self.results.get(row)
+        path = result.output if result and result.output else self.files[row]
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))
+
+    def table_menu(self, position):
+        item = self.table.itemAt(position)
+        if item is None:
+            return
+        if not item.isSelected():
+            self.table.selectRow(item.row())
+        menu = QMenu(self)
+        menu.addAction(t('show_in_folder'), lambda: self.show_in_folder(item.row()))
+        menu.addAction(self.remove_action)
+        menu.exec(self.table.viewport().mapToGlobal(position))
 
     def check_updates(self):
         '''Ask GitHub for the newest release; the answer opens a dialog.'''
@@ -1177,8 +1411,9 @@ class Window(QMainWindow):
         self.develop_label.setText(t('develop'))
         self.compression_label.setText(t('compression'))
         self.mode.setAccessibleName(t('compression'))
-        self.mode_label.setText(t(MODE_KEYS[self.mode.value()]))
-        self.explanation.setText(t(('why_lossless', 'why_visual', 'why_compact')[self.mode.value()]))
+        self.mode.retranslate()
+        self.label_actions()
+        self.explanation.setText(t(WHY_KEYS[self.mode.value()]))
         self.save_label.setText(t('save'))
         for index, key in enumerate(('dest_keep', 'dest_replace', 'dest_copy')):
             self.destination.setItemText(index, t(key))
@@ -1197,15 +1432,19 @@ class Window(QMainWindow):
         self.start.setToolTip(t('start_tip'))
         self.undo.setText(t('undo'))
         self.reveal.setText(t('reveal'))
-        self.credits_label.setText(t('credits_label'))
-        self.coffee.setText(t('coffee'))
         self.progress_detail.setText(t('progress', pct=self.progress.value() // 10,
                                        done=len(self.results), total=len(self.files)))
         for row in range(self.table.rowCount()):
             item = self.table.item(row, 3)
-            if item is not None:
-                item.setText(status_text(self.results[row].status)
-                             if row < len(self.results) else t('pending'))
+            if item is None:
+                continue
+            if row in self.results:
+                result = self.results[row]
+                item.setText(error_text(result.error) if result.error else status_text(result.status))
+            elif row in self.working:
+                item.setText(work_text(self.working[row]))
+            else:
+                item.setText(t('pending'))
         if not self.completion.isHidden():
             self.completion.setText(self.completion_text())
         self.apply_status()
@@ -1264,16 +1503,19 @@ class Window(QMainWindow):
         if self.isVisible():
             blend_titlebar(self, tokens['canvas'])
         # Rows already on screen keep the old theme's status color otherwise.
-        for row, result in enumerate(self.results):
+        for row, result in self.results.items():
             item = self.table.item(row, 3)
             if item is not None:
                 item.setForeground(QColor(PALETTE['danger'] if result.error else PALETTE['ok']))
+        for row in self.working:
+            item = self.table.item(row, 3)
+            if item is not None:
+                item.setForeground(QColor(PALETTE['muted']))
 
     def mode_changed(self, value=None):
         index = self.mode.value()
         lossless = index == 0
-        self.mode_label.setText(t(MODE_KEYS[index]))
-        self.explanation.setText(t(('why_lossless', 'why_visual', 'why_compact')[index]))
+        self.explanation.setText(t(WHY_KEYS[index]))
         if lossless:
             self.resize_check.setChecked(False)
         self.resize_check.setEnabled(not lossless)
@@ -1358,33 +1600,49 @@ class Window(QMainWindow):
             self.set_status('status_none')
 
     def refresh(self):
-        self.results = []
+        self.results, self.fractions, self.working = {}, {}, {}
         self.completion.hide()
         self.reveal.hide()
         self.table.setRowCount(len(self.files))
-        total = 0
         for row, path in enumerate(self.files):
             try:
                 length = path.stat().st_size
             except OSError:
                 length = 0
-            total += length
             for column, value in enumerate([path.name, size_text(length), '—', t('pending')]):
                 item = QTableWidgetItem(value)
                 item.setToolTip(str(path))
                 self.table.setItem(row, column, item)
             self.table.setRowHeight(row, 38)
+        self.undo.setVisible(bool(self.undoable))
+        self.progress.setRange(0, 1000)
+        self.update_totals()
+
+    def update_totals(self):
+        total = 0
+        for path in self.files:
+            try:
+                total += path.stat().st_size
+            except OSError:
+                pass
+        done = [r for r in self.results.values() if not r.error]
         self.table.setVisible(bool(self.files))
         self.empty.setVisible(not self.files)
         self.queue_label.setText(t('queue', n=len(self.files)))
         self.count.setText(str(len(self.files)))
         self.total.setText(size_text(total) if self.files else '—')
-        self.set_saved('—')
+        if done:
+            self.set_saved(savings_text(sum(r.before - r.after for r in done)), True)
+        else:
+            self.set_saved('—')
+        if not self.results:
+            self.completion.hide()
+            self.progress.setValue(0)
+            self.progress_detail.setText(t('progress', pct=0, done=0, total=len(self.files)))
+        elif not self.completion.isHidden():
+            self.completion.setText(self.completion_text())
         self.start.setEnabled(bool(self.files) and not self.busy)
-        self.undo.setVisible(bool(self.undoable))
-        self.progress.setRange(0, 1000)
-        self.progress.setValue(0)
-        self.progress_detail.setText(t('progress', pct=0, done=0, total=len(self.files)))
+        self.update_actions()
 
     def clear_files(self):
         self.files.clear()
@@ -1398,11 +1656,12 @@ class Window(QMainWindow):
             control.setEnabled(not busy)
         self.start.setEnabled(not busy and bool(self.files))
         self.undo.setEnabled(not busy)
+        self.update_actions()
         if not busy:
             self.mode_changed()
 
     def start_processing(self):
-        modes = ('lossless', 'visual', 'compact')
+        mode = MODES[self.mode.value()]
         dest_idx = self.destination.currentIndex()
         edge = self.edge.value() if self.resize_check.isChecked() else None
         if dest_idx == 2:
@@ -1410,12 +1669,16 @@ class Window(QMainWindow):
                 self.choose_copy_folder()
                 if not self.copy_folder:
                     return
-            options = Options(False, modes[self.mode.value()], edge, copy_folder=self.copy_folder)
+            options = Options(False, mode, edge, copy_folder=self.copy_folder)
         elif dest_idx == 1:
-            options = Options(True, modes[self.mode.value()], edge)
+            options = Options(True, mode, edge)
         else:
-            options = Options(False, modes[self.mode.value()], edge)
-        if options.mode == 'lossless' and not lossless_variants():
+            options = Options(False, mode, edge)
+        if mode == 'lossless':
+            ready = bool(lossless_variants())
+        else:
+            ready = bool(cjpegli_path() and (mode != 'imperceptible' or ssimulacra2_path()))
+        if not ready:
             QMessageBox.warning(self, t('msg_engine_title'), t('msg_engine_body'))
             return
         if options.replace:
@@ -1425,37 +1688,56 @@ class Window(QMainWindow):
                                           QMessageBox.StandardButton.No)
             if answer != QMessageBox.StandardButton.Yes:
                 return
+        self.save_choices()
         self.refresh()
         self.set_busy(True)
         self.progress.setRange(0, 1000)
         self.stop.show()
         self.set_status('status_starting')
+        self.started, self.eta, self.eta_at = time.monotonic(), '', 0.0
         self.worker = Worker(list(self.files), options)
         self.worker.progress.connect(self.on_progress)
         self.worker.item.connect(self.on_result)
         self.worker.finished.connect(self.on_complete)
         self.worker.start()
 
-    def on_progress(self, row, fraction, label):
-        value = int(1000 * (row + fraction) / max(1, len(self.files)))
+    def show_progress(self, row, fraction):
+        self.fractions[row] = fraction
+        value = int(1000 * sum(self.fractions.values()) / max(1, len(self.files)))
         self.progress.setValue(value)
-        self.progress_detail.setText(t('progress', pct=value // 10,
-                                       done=len(self.results), total=len(self.files)))
+        text = t('progress', pct=value // 10, done=len(self.results), total=len(self.files))
+        now = time.monotonic()
+        if self.started is not None and now - self.eta_at >= 1:  # steady, not flickering
+            self.eta, self.eta_at = eta_text(now - self.started, value / 1000), now
+        self.progress_detail.setText(f'{text} · {self.eta}' if self.eta else text)
+
+    def on_progress(self, row, fraction, label):
+        if row in self.results:
+            return
+        self.working[row] = label
+        item = self.table.item(row, 3)
+        item.setText(work_text(label))
+        item.setForeground(QColor(PALETTE['muted']))
+        self.show_progress(row, fraction)
         self._status = (None, {}, None)
         self.status.setText(f'{work_text(label)} · {self.files[row].name}')
 
     def on_result(self, row, result):
-        self.results.append(result)
-        self.table.item(row, 2).setText(size_text(result.after) if not result.error else '—')
+        self.results[row] = result
+        self.working.pop(row, None)
+        size = '—'
+        if not result.error:
+            size = size_text(result.after)
+            if result.before and result.after != result.before:
+                change = round(100 * (result.after - result.before) / result.before)
+                size += f' · {"−" if change < 0 else "+"}{abs(change)}%'
+        self.table.item(row, 2).setText(size)
         item = self.table.item(row, 3)
-        item.setText(status_text(result.status))
+        item.setText(error_text(result.error) if result.error else status_text(result.status))
         item.setForeground(QColor(PALETTE['danger'] if result.error else PALETTE['ok']))
         item.setToolTip(result.error or str(result.output))
-        value = int(1000 * len(self.results) / max(1, len(self.files)))
-        self.progress.setValue(value)
-        self.progress_detail.setText(t('progress', pct=value // 10,
-                                       done=len(self.results), total=len(self.files)))
-        saved = sum(r.before-r.after for r in self.results if not r.error)
+        self.show_progress(row, 1.0)
+        saved = sum(r.before-r.after for r in self.results.values() if not r.error)
         self.set_saved(savings_text(saved), True)
         self._status = (None, {}, None)
         self.status.setText(f'{len(self.results)} / {len(self.files)}  ·  {result.source.name}')
@@ -1467,31 +1749,34 @@ class Window(QMainWindow):
             self.set_status('status_stopping')
 
     def completion_text(self):
-        successful = [r for r in self.results if not r.error]
+        successful = [r for r in self.results.values() if not r.error]
         before = sum(r.before for r in successful)
         saved = sum(r.before - r.after for r in successful)
         percent = 100 * saved / before if before else 0
         key = 'completion_saved' if saved >= 0 else 'completion_growth'
-        return t(key, amount=savings_text(abs(saved)), percent=f'{abs(percent):.1f}',
+        return t(key, amount=savings_text(abs(saved)), percent=number(abs(percent), 1),
                  count=len(successful))
 
     def on_complete(self):
         self.set_busy(False)
         self.stop.hide()
         self.stop.setEnabled(True)
-        errors = sum(bool(r.error) for r in self.results)
+        self.started, self.eta = None, ''
+        self.working = {}
+        errors = sum(bool(r.error) for r in self.results.values())
         stopped = len(self.results) < len(self.files)
-        self.set_saved(savings_text(sum(r.before - r.after for r in self.results if not r.error)), True)
+        self.set_saved(savings_text(sum(r.before - r.after for r in self.results.values() if not r.error)), True)
         self.completion.setText(self.completion_text())
         self.completion.show()
         self.set_status('status_stopped' if stopped else 'status_done',
-                        extra=None if self.mode.value() == 0 else 'status_metadata',
                         done=len(self.results), errors=errors)
-        self.reveal.setVisible(any(r.output for r in self.results))
-        replaced = [r for r in self.results if r.backup]
+        self.reveal.setVisible(any(r.output for r in self.results.values()))
+        replaced = [r for _, r in sorted(self.results.items()) if r.backup]
         if replaced:
             self.undoable = replaced
             self.undo.setVisible(True)
+        if not self.isActiveWindow():
+            QApplication.alert(self)  # dock bounce or taskbar flash after a long batch
 
     def undo_last_batch(self):
         if not self.undoable or self.busy:
@@ -1508,22 +1793,24 @@ class Window(QMainWindow):
         self.refresh()
         message = t('status_restored', restored=restored)
         if problems:
-            message += '. ' + '; '.join(problems)
+            named = (problem.partition(': ') for problem in problems)
+            message += '. ' + '; '.join(f'{name}: {error_text(reason)}' for name, _, reason in named)
         self._status = (None, {}, None)
         self.status.setText(message + '.')
 
     def open_results(self):
-        for result in self.results:
+        for _, result in sorted(self.results.items()):
             if result.output:
                 QDesktopServices.openUrl(QUrl.fromLocalFile(str(result.output.parent)))
                 break
 
     def open_item(self, item):
         row = item.row()
-        if row < len(self.results):
-            result = self.results[row]
+        result = self.results.get(row)
+        if result is not None:
             if result.error:
-                QMessageBox.warning(self, result.source.name, result.error)
+                QMessageBox.warning(self, result.source.name,
+                                    f'{error_text(result.error)}\n\n{result.error}')
             elif result.output:
                 QDesktopServices.openUrl(QUrl.fromLocalFile(str(result.output)))
 
@@ -1540,10 +1827,18 @@ class Window(QMainWindow):
         # The window handle only exists once shown; blend after it does.
         blend_titlebar(self, PALETTE['canvas'])
 
+    def check_installation_on_launch(self):
+        self.self_check = SelfCheck()
+        self.self_check.broken.connect(self.installation_broken)
+        self.self_check.start()
+
+    def installation_broken(self, found):
+        QMessageBox.warning(self, t('msg_broken_title'), t('msg_broken_body', details='\n'.join(found)))
+
     def closeEvent(self, event):
         # Closing cancels the batch: the engine kills its encoder process, then the
         # threads are joined so no QThread is destroyed while still running.
-        threads = (self.worker, self.scanner, self.update_check)
+        threads = (self.worker, self.scanner, self.update_check, self.self_check)
         for thread in threads:
             if thread is not None and thread.isRunning():
                 thread.requestInterruption()
@@ -1552,6 +1847,7 @@ class Window(QMainWindow):
             QMessageBox.information(self, t('msg_stopping_title'), t('msg_stopping_body'))
             event.ignore()
             return
+        self.save_choices()
         event.accept()
 
 
@@ -1570,5 +1866,6 @@ def main():
         app.setWindowIcon(QIcon(str(icon)))
     window = Window()
     window.show()
+    QTimer.singleShot(0, window.check_installation_on_launch)
     QTimer.singleShot(0, window.check_updates_on_launch)
     sys.exit(app.exec())
