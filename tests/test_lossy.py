@@ -1,9 +1,13 @@
 from io import BytesIO
+import math
+import threading
+import time
 
 import pytest
 from PIL import Image
 
-from fxjpeg.lossy import Metadata, attach_metadata, read_iptc, read_segments
+from fxjpeg.lossy import (MemoryGate, Metadata, attach_metadata, guided_search, physical_memory,
+                          read_iptc, read_segments)
 
 
 def blank_jpeg():
@@ -51,3 +55,67 @@ def test_without_exif_a_jfif_header_is_written():
 def test_oversized_segment_is_refused():
     with pytest.raises(ValueError):
         attach_metadata(blank_jpeg(), Metadata(exif=b'Exif\0\0' + b'x' * 70000))
+
+
+def curve(offset, slope=6):
+    calls = []
+
+    def measure(distance):
+        calls.append(distance)
+        return int(100000 / distance), offset - slope * math.log(distance)
+
+    return measure, calls
+
+
+def test_search_lands_just_above_the_target():
+    measure, calls = curve(83.0, slope=10)
+    chosen = guided_search(measure)
+    assert 85.0 <= 83.0 - 10 * math.log(chosen) <= 86.0
+    assert calls[0] == 0.7 and len(calls) == 3
+
+
+def test_search_gives_up_when_the_target_is_unreachable():
+    measure, calls = curve(60.0)
+    assert guided_search(measure) is None
+    assert len(calls) == len(set(calls)) <= 3 and min(calls) >= 0.15
+
+
+def test_gate_serialises_oversized_work():
+    gate = MemoryGate(100)
+    running, peak = [], []
+
+    def work():
+        with gate.hold(500):
+            running.append(1)
+            peak.append(len(running))
+            time.sleep(.02)
+            running.pop()
+
+    threads = [threading.Thread(target=work) for _ in range(3)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(5)
+    assert peak == [1, 1, 1]
+
+
+def test_gate_lets_small_work_run_together():
+    gate = MemoryGate(100)
+    both = threading.Barrier(2, timeout=5)
+    done = []
+
+    def work():
+        with gate.hold(40):
+            both.wait()
+            done.append(1)
+
+    threads = [threading.Thread(target=work) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(5)
+    assert done == [1, 1]
+
+
+def test_physical_memory_is_read_from_the_system():
+    assert 1 << 30 < physical_memory() < 1 << 50

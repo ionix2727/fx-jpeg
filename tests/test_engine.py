@@ -1,6 +1,8 @@
 import hashlib
 import os
+import subprocess
 import tempfile
+import threading
 import time
 import pytest
 from PIL import Image, ImageCms, JpegImagePlugin
@@ -333,6 +335,79 @@ def shrinking_photo(tmp_path):
         draw.line([(0, y), (900, y)], fill=(40 + y % 180, 90 + y % 60, 160 - y % 110))
     image.save(path, quality=97)
     return path
+
+
+def test_imperceptible_reaches_the_score(tmp_path):
+    from fxjpeg import engine
+    path = shrinking_photo(tmp_path)
+    result = process(path, Options(mode='imperceptible'))
+    assert not result.error, result.error
+    assert result.after < result.before
+    with Image.open(path) as a, Image.open(result.output) as b:
+        assert not b.info.get('progressive') and JpegImagePlugin.get_sampling(b) == 2
+        a.convert('RGB').save(tmp_path / 'a.ppm')
+        b.convert('RGB').save(tmp_path / 'b.ppm')
+    out = subprocess.run([engine.ssimulacra2_path(), str(tmp_path / 'a.ppm'), str(tmp_path / 'b.ppm')],
+                         capture_output=True, text=True, check=True)
+    assert float(out.stdout.split()[-1]) >= 85.0
+
+
+def test_imperceptible_resizes(tmp_path):
+    result = process(shrinking_photo(tmp_path), Options(mode='imperceptible', max_edge=300))
+    assert not result.error, result.error
+    assert result.status == 'Redimensionat'
+    with Image.open(result.output) as image:
+        assert image.size == (300, 200) and not image.info.get('progressive')
+
+
+def test_imperceptible_with_diacritics_in_temp_folder(tmp_path, monkeypatch):
+    work = tmp_path / 'Ionuț Ștefan'
+    work.mkdir()
+    monkeypatch.setattr(tempfile, 'tempdir', str(work))
+    result = process(shrinking_photo(tmp_path), Options(mode='imperceptible'))
+    assert not result.error, result.error
+
+
+def test_photo_too_large_for_the_metric_uses_a_fixed_distance(tmp_path, monkeypatch):
+    from fxjpeg import engine, lossy
+    monkeypatch.setattr(lossy, 'physical_memory', lambda: 1)
+    commands, real = [], engine._run_variant
+
+    def spy(command, source, target, cancelled=None, cwd=None):
+        commands.append(command)
+        real(command, source, target, cancelled, cwd)
+
+    monkeypatch.setattr(engine, '_run_variant', spy)
+    result = process(shrinking_photo(tmp_path), Options(mode='imperceptible'))
+    assert not result.error, result.error
+    assert len(commands) == 1 and commands[0][commands[0].index('-d') + 1] == '0.45'
+
+
+def test_imperceptible_keeps_the_original_it_cannot_shrink(tmp_path):
+    path = tmp_path / 'mic.jpg'
+    Image.effect_noise((200, 150), 60).convert('RGB').save(path, quality=30, subsampling=2)
+    original = digest(path)
+    result = process(path, Options(mode='imperceptible'))
+    assert not result.error, result.error
+    assert result.status == 'Copie identică' and digest(result.output) == original
+
+
+def test_cancel_during_search_leaves_nothing(photo, monkeypatch, tmp_path):
+    from fxjpeg import engine
+    work = tmp_path / 'tmp'
+    work.mkdir()
+    monkeypatch.setattr(tempfile, 'tempdir', str(work))
+    stopped, ran = threading.Event(), []
+
+    def run(command, source, target, cancelled=None, cwd=None):
+        ran.append(command)
+        stopped.set()
+        raise engine.Cancelled('oprit')
+
+    monkeypatch.setattr(engine, '_run_variant', run)
+    with pytest.raises(engine.Cancelled):
+        process(photo, Options(mode='imperceptible'), cancelled=stopped.is_set)
+    assert ran and not list(work.iterdir()) and not list(photo.parent.glob('.fxjpeg-*'))
 
 
 def test_replace_keeps_a_verified_backup_and_undo_restores_it(tmp_path):

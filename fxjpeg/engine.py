@@ -25,7 +25,7 @@ class Options:
     copy_folder: Optional[str] = None
 
     def validate(self):
-        if self.mode not in {'lossless', 'visual', 'compact'}:
+        if self.mode not in {'lossless', 'imperceptible', 'visual', 'compact'}:
             raise ValueError('Mod de compresie necunoscut.')
         if self.max_edge is not None and not 64 <= self.max_edge <= 30000:
             raise ValueError('Latura maximă trebuie să fie între 64 și 30.000 px.')
@@ -321,10 +321,11 @@ def process(source, options, progress=None, cancelled=None):
             _optimize_lossless(source, temp, signature, report, cancelled)
         else:
             encoder = cjpegli_path()
-            if not encoder:
+            metric = ssimulacra2_path() if options.mode == 'imperceptible' else None
+            if not encoder or (options.mode == 'imperceptible' and not metric):
                 raise RuntimeError('Lipsește motorul de optimizare. Reinstalează aplicația.')
             resized, reencoded, expected_size = encode_lossy(
-                source, temp, options.mode, options.max_edge, report, cancelled, _run_variant, encoder)
+                source, temp, options.mode, options.max_edge, report, cancelled, _run_variant, encoder, metric)
         report(0.92, 'Verific rezultatul final')
         with Image.open(temp) as check:
             check.load()

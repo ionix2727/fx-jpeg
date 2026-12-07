@@ -1,9 +1,14 @@
 """Lossy modes: jpegli encodes bare pixels, and the photo's metadata is written back."""
+from contextlib import contextmanager
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
+import math
+import os
 import shutil
+import sys
 import tempfile
+import threading
 import time
 
 from PIL import Image, ImageCms, ImageOps
@@ -16,6 +21,12 @@ _JFIF = b'JFIF\0\x01\x01\0\0\x01\0\x01\0\0'
 _EXTENDED_XMP = b'http://ns.adobe.com/xmp/extension/\0'
 # jpegli distance: lower keeps more detail.
 DISTANCES = {'visual': 1.5, 'compact': 2.5}
+# Imperceptible mode: SSIMULACRA2 85 means indistinguishable when flipping at 100%.
+TARGET_SCORE = 85.0
+# Peak memory of one measurement (135-156 bytes per pixel measured).
+BYTES_PER_PIXEL = 160
+# Used when a photo is too large to measure; scored above 85 on every test photo.
+FALLBACK_DISTANCE = 0.45
 
 
 @dataclass(frozen=True)
@@ -125,10 +136,76 @@ def prepare(source, max_edge):
     return Prepared(image, meta, resized)
 
 
+def physical_memory():
+    """Installed RAM in bytes."""
+    if sys.platform == 'win32':
+        import ctypes
+
+        class Status(ctypes.Structure):
+            _fields_ = [('length', ctypes.c_ulong), ('load', ctypes.c_ulong)] + [
+                (name, ctypes.c_ulonglong) for name in
+                ('total', 'free', 'page', 'free_page', 'virtual', 'free_virtual', 'free_extended')]
+
+        status = Status()
+        status.length = ctypes.sizeof(status)
+        ok = ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status))
+        return status.total if ok else 4 << 30
+    return os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES')
+
+
+class MemoryGate:
+    """Lets measurements run together only while they fit in the budget."""
+
+    def __init__(self, budget):
+        self.budget, self.used = budget, 0
+        self.changed = threading.Condition()
+
+    @contextmanager
+    def hold(self, cost):
+        with self.changed:
+            # One measurement larger than the whole budget still runs, alone.
+            self.changed.wait_for(lambda: not self.used or self.used + cost <= self.budget)
+            self.used += cost
+        try:
+            yield
+        finally:
+            with self.changed:
+                self.used -= cost
+                self.changed.notify_all()
+
+
+metric_gate = MemoryGate(physical_memory() // 2)
+
+
+def guided_search(measure):
+    """Distance of the smallest output scoring at least TARGET_SCORE, or None.
+
+    measure(distance) -> (size, score). Each next distance is predicted from the
+    score, which drops roughly linearly with the logarithm of the distance.
+    """
+    distance, previous, best = 0.7, None, None
+    for attempt in range(5):
+        size, score = measure(distance)
+        if score >= TARGET_SCORE and (best is None or size < best[0]):
+            best = (size, distance)
+        if TARGET_SCORE <= score <= TARGET_SCORE + 1 or (attempt >= 2 and best):
+            break
+        slope = 6.0
+        if previous and abs(math.log(distance) - math.log(previous[0])) > 0.05:
+            slope = min(12.0, max(3.0, (previous[1] - score) / (math.log(distance) - math.log(previous[0]))))
+        previous = (distance, score)
+        following = min(2.5, max(0.15, math.exp(math.log(distance) + (score - TARGET_SCORE - 0.4) / slope)))
+        if abs(following - distance) < 0.005:
+            break
+        distance = following
+    return best[1] if best else None
+
+
 def encode_lossy(source, target, mode, max_edge, report, cancelled, run, cjpegli, ssimulacra2=None):
     """Write the lossy result to target; returns (resized, reencoded, size).
 
     run(command, stdin_file, stdout_file, cancelled, cwd) is the engine's process runner.
+    reencoded is False when imperceptible mode kept the original bytes.
     """
     report(0.2, 'Redimensionez și recodez')
     prepared = prepare(source, max_edge)
@@ -138,9 +215,45 @@ def encode_lossy(source, target, mode, max_edge, report, cancelled, run, cjpegli
         pixels = folder / ('pixels.pgm' if prepared.image.mode == 'L' else 'pixels.ppm')
         prepared.image.save(pixels)
         candidate = folder / 'out.jpg'
-        run([cjpegli, '-', '-', '-d', str(DISTANCES[mode]), '-p', '0', '--chroma_subsampling=420', '--quiet'],
-            pixels, candidate, cancelled)
-        target.write_bytes(attach_metadata(candidate.read_bytes(), prepared.meta))
+
+        def encode(distance):
+            run([cjpegli, '-', '-', '-d', str(round(distance, 3)), '-p', '0', '--chroma_subsampling=420',
+                 '--quiet'], pixels, candidate, cancelled)
+            return attach_metadata(candidate.read_bytes(), prepared.meta)
+
+        if mode != 'imperceptible':
+            data = encode(DISTANCES[mode])
+        else:
+            cost = prepared.image.width * prepared.image.height * BYTES_PER_PIXEL
+            # A resize was asked for, so its result is published whatever its size.
+            limit = None if prepared.resized else source.stat().st_size
+            if cost > physical_memory() * 0.6:
+                data = encode(FALLBACK_DISTANCE)
+            else:
+                report(0.3, 'Caut calitatea')
+                made = {}
+                decoded = folder / ('decoded' + pixels.suffix)
+                answer = folder / 'score.txt'
+
+                def measure(distance):
+                    result = encode(distance)
+                    with Image.open(candidate) as image:
+                        image.save(decoded)
+                    # Relative names: a folder with diacritics cannot break the tool.
+                    with metric_gate.hold(cost):
+                        run([ssimulacra2, pixels.name, decoded.name], pixels, answer, cancelled, folder)
+                    made[distance] = (result, float(answer.read_text().split()[-1]))
+                    return len(result), made[distance][1]
+
+                chosen = guided_search(measure)
+                if chosen is not None:
+                    data = made[chosen][0]
+                else:
+                    data = None if limit is not None else max(made.values(), key=lambda item: item[1])[0]
+            if limit is not None and (data is None or len(data) >= limit):
+                shutil.copyfile(source, target)
+                return False, False, prepared.image.size
+        target.write_bytes(data)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
     return prepared.resized, True, prepared.image.size
