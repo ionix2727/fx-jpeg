@@ -617,6 +617,14 @@ STRINGS = {
         'ro': 'Deja optimizat', 'en': 'Already optimized', 'de': 'Bereits optimiert',
         'fr': 'Déjà optimisé', 'es': 'Ya optimizado', 'it': 'Già ottimizzato',
     },
+    'state_try_visual': {
+        'ro': 'Deja optimizat — încearcă Vizual',
+        'en': 'Already optimized — try Visual',
+        'de': 'Bereits optimiert — probiere Visuell',
+        'fr': 'Déjà optimisé — essayez Visuel',
+        'es': 'Ya optimizado — prueba Visual',
+        'it': 'Già ottimizzato — prova Visivo',
+    },
     'state_error': {
         'ro': 'Eroare', 'en': 'Error', 'de': 'Fehler',
         'fr': 'Erreur', 'es': 'Error', 'it': 'Errore',

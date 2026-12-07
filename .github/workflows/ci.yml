@@ -26,12 +26,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
 
-      # The integration tests exercise the real engines; the app ships both.
-      - name: Install jpegtran (libjpeg-turbo)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libjpeg-turbo-progs
-
+      # The integration tests exercise the real engines the app ships.
       - name: Build MozJPEG
         run: |
           git clone --depth 1 --branch v4.1.5 https://github.com/mozilla/mozjpeg vendor/mozjpeg

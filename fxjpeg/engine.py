@@ -52,19 +52,6 @@ class Cancelled(Exception):
     '''The caller asked an in-flight optimization to stop.'''
 
 
-def jpegtran_path():
-    name = 'jpegtran.exe' if sys.platform == 'win32' else 'jpegtran'
-    bundled = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent)) / 'bin' / name
-    if bundled.is_file():
-        return str(bundled)
-    found = shutil.which(name)
-    if not found and sys.platform == 'darwin':
-        for candidate in ('/opt/homebrew/bin/jpegtran', '/usr/local/bin/jpegtran'):
-            if Path(candidate).is_file():
-                return candidate
-    return found
-
-
 def _tool(name):
     """An engine shipped in bin/ (inside the package or the repo), else one on PATH."""
     if sys.platform == 'win32':
@@ -86,16 +73,9 @@ def ssimulacra2_path():
 
 
 def lossless_variants():
-    variants = []
-    turbo, moz = jpegtran_path(), mozjpeg_path()
-    if turbo:
-        variants.extend([
-            ('JPEG standard', [turbo, '-copy', 'all', '-optimize']),
-            ('JPEG progresiv', [turbo, '-copy', 'all', '-optimize', '-progressive']),
-        ])
-    if moz:
-        variants.append(('MozJPEG', [moz, '-copy', 'all', '-optimize', '-progressive']))
-    return variants
+    # MozJPEG gave the smallest file on every test photo, so it is the only one.
+    moz = mozjpeg_path()
+    return [('MozJPEG', [moz, '-copy', 'all', '-optimize', '-progressive'])] if moz else []
 
 
 def _image_signature(image):
@@ -158,17 +138,18 @@ def _optimize_lossless(source, target, signature, report, cancelled=None):
             report(0.1 + 0.8 * index / len(variants), f'Compar {label} · {index + 1}/{len(variants)}')
             try:
                 _run_variant(command, source, candidate, cancelled)
-                report(0.1 + 0.8 * (index + 0.6) / len(variants), f'Verific pixelii · {label}')
-                with Image.open(candidate) as check:
-                    if check.format != 'JPEG' or _image_signature(check) != signature:
-                        raise ValueError('Pixelii sau metadatele diferă de original.')
+                length = candidate.stat().st_size
+                # Only a candidate that would be published is worth decoding.
+                if length < best_size:
+                    report(0.1 + 0.8 * (index + 0.6) / len(variants), f'Verific pixelii · {label}')
+                    with Image.open(candidate) as check:
+                        if check.format != 'JPEG' or _image_signature(check) != signature:
+                            raise ValueError('Pixelii sau metadatele diferă de original.')
+                    shutil.copyfile(candidate, target)
+                    best_size = length
             except (OSError, ValueError, subprocess.SubprocessError) as error:
                 failures.append(f'{label}: {error}')
                 continue
-            length = candidate.stat().st_size
-            if length < best_size:
-                shutil.copyfile(candidate, target)
-                best_size = length
             valid += 1
         if not valid:
             raise RuntimeError('Nicio variantă nu a trecut verificarea. ' + '; '.join(failures))
@@ -342,8 +323,10 @@ def process(source, options, progress=None, cancelled=None):
         if (current.st_size, current.st_mtime_ns, current.st_ino) != (initial.st_size, initial.st_mtime_ns, initial.st_ino):
             raise RuntimeError('Originalul a fost modificat în timpul procesării. Nu a fost înlocuit.')
         improved = after < before or resized
+        # Lossless has nothing left to give: point to the mode that still can.
+        unchanged = 'Deja optimizat — încearcă Vizual' if options.mode == 'lossless' else None
         if not improved and options.replace:
-            return Result(source, source, before, before, 'Deja optimizat')
+            return Result(source, source, before, before, unchanged or 'Deja optimizat')
         if not improved:
             shutil.copyfile(source, temp)
             after = before
@@ -382,7 +365,8 @@ def process(source, options, progress=None, cancelled=None):
                 except Exception:
                     target.unlink(missing_ok=True)
                     raise
-        result = Result(source, target, before, after, 'Redimensionat' if resized else 'Optimizat' if improved else 'Copie identică')
+        status = 'Redimensionat' if resized else 'Optimizat' if improved else unchanged or 'Copie identică'
+        result = Result(source, target, before, after, status)
         if backup is not None:
             current = target.stat()
             result.backup = backup

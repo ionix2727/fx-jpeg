@@ -60,6 +60,7 @@ RESULT_KEYS = {
     'Redimensionat': 'state_resized',
     'Copie identică': 'state_same',
     'Deja optimizat': 'state_already',
+    'Deja optimizat — încearcă Vizual': 'state_try_visual',
     'Eroare': 'state_error',
 }
 

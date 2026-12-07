@@ -7,7 +7,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 import pytest
 from PIL import Image, ImageCms, JpegImagePlugin
-from fxjpeg.engine import Options, process, discover, OUTPUT_FOLDER, jpegtran_path
+from fxjpeg.engine import Options, process, discover, OUTPUT_FOLDER, mozjpeg_path
 
 
 @pytest.fixture
@@ -27,7 +27,7 @@ def digest(path):
 
 
 def test_lossless_pixels_and_metadata(photo):
-    assert jpegtran_path(), 'jpegtran is required for integration tests'
+    assert mozjpeg_path(), 'mozjpegtran is required for integration tests'
     original = digest(photo)
     result = process(photo, Options())
     assert not result.error
@@ -151,7 +151,7 @@ def test_smallest_of_all_engines_and_original(photo, tmp_path):
     import fxjpeg.engine as engine
     assert engine.mozjpeg_path(), 'MozJPEG is required for this integration test'
     variants = engine.lossless_variants()
-    assert len(variants) == 3
+    assert len(variants) == 1
     sizes = [photo.stat().st_size]
     for label, command in variants:
         candidate = tmp_path / f'{label}.jpg'
@@ -184,7 +184,7 @@ def test_changed_pixels_are_refused_before_replacement(photo, monkeypatch):
 def test_identical_pixels_with_missing_metadata_are_refused(photo, monkeypatch):
     import fxjpeg.engine as engine
     original = digest(photo)
-    command = [jpegtran_path(), '-copy', 'none', '-optimize']
+    command = [mozjpeg_path(), '-copy', 'none', '-optimize']
     monkeypatch.setattr(engine, 'lossless_variants', lambda: [('stripped', command)])
     result = process(photo, Options(replace=True))
     assert result.error
@@ -193,7 +193,7 @@ def test_identical_pixels_with_missing_metadata_are_refused(photo, monkeypatch):
 
 def test_one_failed_engine_does_not_discard_valid_candidate(photo, monkeypatch):
     import fxjpeg.engine as engine
-    command = [jpegtran_path(), '-copy', 'all', '-optimize']
+    command = [mozjpeg_path(), '-copy', 'all', '-optimize']
     monkeypatch.setattr(engine, 'lossless_variants', lambda: [('unavailable', ['/no/such/engine']), ('valid', command)])
     result = process(photo, Options())
     assert not result.error
@@ -494,3 +494,23 @@ def test_same_names_into_one_folder_are_both_kept(tmp_path):
         assert not result.error, result.error
         outputs.append(result.output.name)
     assert outputs == ['peisaj.jpg', 'peisaj (2).jpg']
+
+
+def test_lossless_without_gain_says_try_visual(photo):
+    first = process(photo, Options())
+    again = process(first.output, Options())
+    assert not again.error and again.after == again.before
+    assert again.status == 'Deja optimizat — încearcă Vizual'
+    assert again.output.read_bytes() == first.output.read_bytes()
+    replaced = process(first.output, Options(replace=True))
+    assert replaced.status == 'Deja optimizat — încearcă Vizual' and not replaced.backup
+
+
+def test_a_candidate_that_cannot_win_is_not_decoded(photo, monkeypatch):
+    from fxjpeg import engine
+    monkeypatch.setattr(engine, 'lossless_variants', lambda: [('bigger', ['fake'])])
+    monkeypatch.setattr(engine, '_run_variant',
+                        lambda command, source, target, cancelled=None: target.write_bytes(b'x' * 10_000_000))
+    result = process(photo, Options())
+    assert not result.error, result.error
+    assert result.output.read_bytes() == photo.read_bytes()
