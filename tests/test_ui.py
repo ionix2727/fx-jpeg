@@ -661,7 +661,8 @@ def test_every_main_command_is_in_the_menu_with_a_shortcut(tmp_path, monkeypatch
     actions = [action for action in window.file_menu.actions() if not action.isSeparator()]
     assert [action.text() for action in actions] == [
         'Adaugă fotografii', 'Alege folder', 'Optimizează', 'Oprește', 'Scoate din listă', 'Golește lista']
-    assert all(action.shortcut().toString() for action in actions[:5])
+    assert all(action.shortcut().toString() for action in actions[:4])
+    assert not window.remove_action.shortcuts(), 'a bare key in the macOS menu bar would fire while typing'
     started = []
     monkeypatch.setattr('fxjpeg.app.Worker.start', lambda worker: started.append(worker))
     assert not window.start_action.isEnabled() and not window.stop_action.isEnabled()
@@ -683,4 +684,43 @@ def test_long_file_names_keep_their_number_visible():
     app = QApplication.instance() or QApplication([])
     window = Window()
     assert window.table.textElideMode() == Qt.TextElideMode.ElideMiddle
+    window.close()
+
+
+def test_delete_keys_remove_from_the_list_but_not_while_typing(tmp_path):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    window.show()
+    window.activateWindow()
+    window.scanned([tmp_path / f'{i}.jpg' for i in range(3)])
+    window.resize_check.setChecked(True)
+    window.table.selectRow(0)
+    window.edge.setFocus()
+    app.processEvents()
+    for key in (Qt.Key.Key_Backspace, Qt.Key.Key_Delete):
+        QTest.keyClick(window.edge, key)
+    assert window.table.rowCount() == 3
+    for expected, key in ((2, Qt.Key.Key_Delete), (1, Qt.Key.Key_Backspace)):
+        window.table.setFocus()
+        window.table.selectRow(0)
+        app.processEvents()
+        QTest.keyClick(window.table, key)
+        assert window.table.rowCount() == expected
+    window.close()
+
+
+def test_first_window_leaves_room_for_the_frame_and_taskbar(monkeypatch):
+    app = QApplication.instance() or QApplication([])
+
+    class Screen:
+        def availableGeometry(self):
+            return QRect(0, 0, 1366, 728)
+
+    monkeypatch.setattr('fxjpeg.app.QGuiApplication.primaryScreen', lambda: Screen())
+    window = Window()
+    assert window.height() <= 728 - 80 and window.width() <= 1366 - 40
+    assert window.pos().x() >= 0 and window.pos().y() >= 0
+    assert window.pos().y() + window.height() <= 728 - 40
     window.close()

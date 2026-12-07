@@ -7,7 +7,7 @@ from math import ceil, cos, pi, sin
 from pathlib import Path
 from PySide6.QtCore import Qt, QThread, QTimer, Signal, QUrl, QSettings, QPointF, QRectF, QSize
 from PySide6.QtGui import (QAction, QColor, QDesktopServices, QFont, QGuiApplication, QIcon,
-    QKeySequence, QPainter, QPainterPath, QPalette, QPen, QPixmap, QPolygonF)
+    QKeySequence, QShortcut, QPainter, QPainterPath, QPalette, QPen, QPixmap, QPolygonF)
 from PySide6.QtWidgets import (QApplication, QDialog, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QPushButton, QToolButton, QFileDialog, QComboBox, QCheckBox, QSpinBox, QScrollArea, QButtonGroup, QGridLayout,
     QTableWidget,
@@ -835,7 +835,13 @@ class Window(QMainWindow):
         self.setMinimumSize(900, 600)
         screen = QGuiApplication.primaryScreen()
         area = screen.availableGeometry() if screen else None
-        self.resize(min(1180, area.width()) if area else 1180, min(840, area.height()) if area else 840)
+        if area is None:
+            self.resize(1180, 840)
+        else:
+            # resize() excludes the title bar: leave room for it and centre the window.
+            self.resize(min(1180, area.width() - 40), min(840, area.height() - 80))
+            self.move(area.x() + max(0, (area.width() - self.width()) // 2),
+                      area.y() + max(0, (area.height() - self.height() - 40) // 2))
         self.setAcceptDrops(True)
         root = QWidget()
         self.setCentralWidget(root)
@@ -925,7 +931,9 @@ class Window(QMainWindow):
         self.table.setAlternatingRowColors(False)
         self.table.setFrameShape(QFrame.Shape.NoFrame)
         self.table.itemDoubleClicked.connect(self.open_item)
-        self.table.addAction(self.remove_action)
+        for key in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):  # only while the list has focus
+            QShortcut(QKeySequence(key), self.table, self.remove_selected,
+                      context=Qt.ShortcutContext.WidgetShortcut)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self.table_menu)
         self.table.itemSelectionChanged.connect(self.update_actions)
@@ -1214,9 +1222,8 @@ class Window(QMainWindow):
         self.start_action = command(['Ctrl+Return'], lambda: self.start.click())
         self.stop_action = command(['Esc'], lambda: self.stop.click())
         self.file_menu.addSeparator()
-        self.remove_action = command([QKeySequence.StandardKey.Delete, 'Backspace'], lambda: self.remove_selected())
-        # Only while the list has focus: elsewhere these keys edit text.
-        self.remove_action.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
+        # No shortcut here: the macOS menu bar would take Backspace from text fields.
+        self.remove_action = command([], lambda: self.remove_selected())
         self.clear_action = command([], lambda: self.clear.click())
 
     def label_actions(self):
