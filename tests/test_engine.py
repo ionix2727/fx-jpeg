@@ -514,3 +514,27 @@ def test_a_candidate_that_cannot_win_is_not_decoded(photo, monkeypatch):
     result = process(photo, Options())
     assert not result.error, result.error
     assert result.output.read_bytes() == photo.read_bytes()
+
+
+CMYK_PROFILE = '/System/Library/ColorSync/Profiles/Generic CMYK Profile.icc'
+
+
+@pytest.mark.skipif(not os.path.exists(CMYK_PROFILE), reason='no CMYK profile on this system')
+@pytest.mark.parametrize('mode', ['imperceptible', 'visual', 'compact'])
+def test_cmyk_with_a_profile_keeps_exif_and_xmp(tmp_path, mode):
+    path = tmp_path / 'tipar.jpg'
+    exif = Image.Exif()
+    exif[274] = 6
+    exif[315] = 'Autor'
+    exif[33432] = '(c) Studio'
+    with open(CMYK_PROFILE, 'rb') as handle:
+        profile = handle.read()
+    Image.effect_noise((600, 400), 40).convert('CMYK').save(
+        path, quality=100, exif=exif, icc_profile=profile, xmp=b'<x:xmpmeta><dc:rights>Studio</dc:rights></x:xmpmeta>')
+    result = process(path, Options(mode=mode, max_edge=300))
+    assert not result.error, result.error
+    with Image.open(result.output) as image:
+        assert image.mode == 'RGB' and image.size == (200, 300)
+        assert image.getexif()[315] == 'Autor' and image.getexif()[33432] == '(c) Studio'
+        assert image.getexif().get(274, 1) == 1
+        assert b'<dc:rights>Studio</dc:rights>' in image.info['xmp']

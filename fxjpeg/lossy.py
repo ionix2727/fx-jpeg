@@ -108,6 +108,17 @@ def prepare(source, max_edge):
     if max_edge:
         image.thumbnail((max_edge, max_edge), Image.Resampling.LANCZOS)
     resized = image.size != full_size
+    # Read before any colour conversion: it returns a new image without metadata.
+    xmp = image.info.get('xmp', b'')
+    exif = image.getexif()
+    # Remove stale embedded thumbnails and dimension fields after resizing.
+    if resized:
+        for tag in (256, 257, 40962, 40963):
+            if tag in exif:
+                del exif[tag]
+        if 34665 in exif:
+            nested = exif.get_ifd(34665)
+            nested[40962], nested[40963] = image.size
     icc = tuple(body for marker, body in segments if marker == 0xE2 and body.startswith(b'ICC_PROFILE\0'))
     if image.mode == 'CMYK':
         # Many viewers, TVs among them, cannot show CMYK.
@@ -120,16 +131,7 @@ def prepare(source, max_edge):
         icc = (b'ICC_PROFILE\0\x01\x01' + srgb.tobytes(),)
     elif image.mode not in ('RGB', 'L'):
         image = image.convert('RGB')
-    exif = image.getexif()
-    # Remove stale embedded thumbnails and dimension fields after resizing.
-    if resized:
-        for tag in (256, 257, 40962, 40963):
-            if tag in exif:
-                del exif[tag]
-        if 34665 in exif:
-            nested = exif.get_ifd(34665)
-            nested[40962], nested[40963] = image.size
-    meta = Metadata(exif=exif.tobytes() if len(exif) else b'', xmp=image.info.get('xmp', b''),
+    meta = Metadata(exif=exif.tobytes() if len(exif) else b'', xmp=xmp,
                     extended_xmp=tuple(body for marker, body in segments
                                        if marker == 0xE1 and body.startswith(_EXTENDED_XMP)),
                     icc=icc, iptc=read_iptc(segments))
