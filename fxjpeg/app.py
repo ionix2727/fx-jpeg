@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt, QThread, QTimer, Signal, QUrl, QSettings, QPointF
 from PySide6.QtGui import (QAction, QColor, QDesktopServices, QFont, QGuiApplication, QIcon,
     QKeySequence, QPainter, QPainterPath, QPalette, QPen, QPixmap, QPolygonF)
 from PySide6.QtWidgets import (QApplication, QDialog, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-    QLabel, QPushButton, QToolButton, QFileDialog, QComboBox, QCheckBox, QSpinBox, QSlider, QScrollArea,
+    QLabel, QPushButton, QToolButton, QFileDialog, QComboBox, QCheckBox, QSpinBox, QScrollArea, QButtonGroup, QGridLayout,
     QTableWidget,
     QTableWidgetItem, QHeaderView, QProgressBar, QMenu, QMessageBox, QFrame, QAbstractItemView,
     QSizePolicy)
@@ -255,6 +255,49 @@ class ElidedLabel(QLabel):
         self.setToolTip(self._full if shown != self._full else '')
 
 
+class ModeSelector(QWidget):
+    """The four levels, all visible, in a 2×2 grid; exactly one is checked."""
+    valueChanged = Signal(int)
+
+    def __init__(self, keys):
+        super().__init__()
+        self.keys = keys
+        self.group = QButtonGroup(self)
+        self.group.setExclusive(True)
+        grid = QGridLayout(self)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setSpacing(6)
+        self.buttons = []
+        for index, key in enumerate(keys):
+            button = QPushButton(t(key))
+            button.setObjectName('mode')
+            button.setCheckable(True)
+            self.group.addButton(button, index)
+            grid.addWidget(button, index // 2, index % 2)
+            self.buttons.append(button)
+        self.group.idToggled.connect(self._toggled)
+
+    def _toggled(self, index, checked):
+        if checked:
+            self.valueChanged.emit(index)
+
+    def value(self):
+        return self.group.checkedId()
+
+    def setValue(self, index):
+        self.buttons[index].setChecked(True)
+
+    def maximum(self):
+        return len(self.keys) - 1
+
+    def text(self):
+        return self.buttons[self.value()].text()
+
+    def retranslate(self):
+        for key, button in zip(self.keys, self.buttons, strict=True):
+            button.setText(t(key))
+
+
 def settings_store():
     """Where the preferences live; tests point it somewhere else."""
     return QSettings('FXStudio', 'FX JPEG')
@@ -400,6 +443,10 @@ QPushButton#primary {{ background: {primary}; border: 1px solid {primary}; color
 QPushButton#primary:hover {{ background: {primary_hover}; border-color: {primary_hover}; }}
 QPushButton#primary:focus {{ border: 1px solid {primary}; }}
 QPushButton#primary:disabled {{ background: {primary_off}; border-color: {primary_off}; color: {primary_off_text}; }}
+QPushButton#mode {{ padding: 7px 4px; font-size: 12px; }}
+QPushButton#mode:checked {{ background: {primary}; border-color: {primary}; color: #FFFFFF; }}
+QPushButton#mode:focus {{ border: 2px solid {primary}; }}
+QPushButton#mode:checked:disabled {{ background: {primary_off}; border-color: {primary_off}; color: {primary_off_text}; }}
 QPushButton#quiet {{ background: transparent; border: none; color: {muted}; padding: 7px 10px; }}
 QPushButton#quiet:hover {{ color: {primary}; background: {primary_soft}; }}
 QPushButton#quiet:focus {{ border: 1px solid {primary}; }}
@@ -864,22 +911,14 @@ class Window(QMainWindow):
         panel_layout.addWidget(self.develop_label)
         panel_layout.addWidget(make_rule())
 
-        # One slider, four strengths: the chosen name sits under the track and
-        # the short explanation of what it does sits right beneath it.
+        # Four named levels, with a short explanation of the chosen one beneath.
         self.compression_label = make_label(t('compression'), 'group')
         panel_layout.addWidget(self.compression_label)
-        self.mode = QSlider(Qt.Orientation.Horizontal)
+        self.mode = ModeSelector(MODE_KEYS)
         self.mode.setAccessibleName(t('compression'))
-        self.mode.setRange(0, len(MODE_KEYS) - 1)
-        self.mode.setSingleStep(1)
-        self.mode.setPageStep(1)
-        self.mode.setTickPosition(QSlider.TickPosition.TicksBelow)
-        self.mode.setTickInterval(1)
         self.mode.setValue(MODES.index('visual'))
         self.mode.valueChanged.connect(self.mode_changed)
         panel_layout.addWidget(self.mode)
-        self.mode_label = make_label(t(MODE_KEYS[0]), 'cardTitle')
-        panel_layout.addWidget(self.mode_label)
         self.explanation = make_label('', 'muted')
         self.explanation.setWordWrap(True)
         self.explanation.setFixedHeight(42)
@@ -1001,9 +1040,36 @@ class Window(QMainWindow):
         footer_layout.addLayout(bottom)
         layout.addWidget(footer)
 
+        self.restore_choices()
         self.mode_changed()
         self.update_destination_note()
         self.apply_theme()
+
+    def stored_number(self, key, default, low, high):
+        try:
+            value = int(self.settings.value(key, default))
+        except (TypeError, ValueError):
+            return default
+        return value if low <= value <= high else default
+
+    def restore_choices(self):
+        """The last run's choices. Replacing originals is deliberately not restored."""
+        self.mode.setValue(self.stored_number('mode', MODES.index('visual'), 0, len(MODES) - 1))
+        self.edge.setValue(self.stored_number('edge', 2560, 64, 30000))
+        self.resize_check.setChecked(str(self.settings.value('resize', '')).lower() == 'true')
+        folder = self.settings.value('copyFolder', '')
+        if self.stored_number('destination', 0, 0, 2) == 2 and folder and Path(str(folder)).is_dir():
+            self.copy_folder = str(folder)
+            self.destination.blockSignals(True)  # no folder dialog at launch
+            self.destination.setCurrentIndex(2)
+            self.destination.blockSignals(False)
+
+    def save_choices(self):
+        self.settings.setValue('mode', self.mode.value())
+        self.settings.setValue('edge', self.edge.value())
+        self.settings.setValue('resize', 'true' if self.resize_check.isChecked() else 'false')
+        self.settings.setValue('destination', self.destination.currentIndex())
+        self.settings.setValue('copyFolder', self.copy_folder or '')
 
     def check_updates_on_launch(self):
         '''Quiet launch-time check, run after the window is visible.
@@ -1209,7 +1275,7 @@ class Window(QMainWindow):
         self.develop_label.setText(t('develop'))
         self.compression_label.setText(t('compression'))
         self.mode.setAccessibleName(t('compression'))
-        self.mode_label.setText(t(MODE_KEYS[self.mode.value()]))
+        self.mode.retranslate()
         self.explanation.setText(t(WHY_KEYS[self.mode.value()]))
         self.save_label.setText(t('save'))
         for index, key in enumerate(('dest_keep', 'dest_replace', 'dest_copy')):
@@ -1302,7 +1368,6 @@ class Window(QMainWindow):
     def mode_changed(self, value=None):
         index = self.mode.value()
         lossless = index == 0
-        self.mode_label.setText(t(MODE_KEYS[index]))
         self.explanation.setText(t(WHY_KEYS[index]))
         if lossless:
             self.resize_check.setChecked(False)
@@ -1459,6 +1524,7 @@ class Window(QMainWindow):
                                           QMessageBox.StandardButton.No)
             if answer != QMessageBox.StandardButton.Yes:
                 return
+        self.save_choices()
         self.refresh()
         self.set_busy(True)
         self.progress.setRange(0, 1000)
@@ -1595,6 +1661,7 @@ class Window(QMainWindow):
             QMessageBox.information(self, t('msg_stopping_title'), t('msg_stopping_body'))
             event.ignore()
             return
+        self.save_choices()
         event.accept()
 
 

@@ -135,11 +135,13 @@ def test_four_levels_with_visual_as_default():
     assert window.mode.maximum() == 3 and window.mode.value() == 2
     assert window.resize_check.isEnabled()
     window.mode.setValue(1)
-    assert 'Imperceptibil' in window.mode_label.text() and window.resize_check.isEnabled()
+    assert window.mode.text() == 'Imperceptibil' and window.resize_check.isEnabled()
     window.mode.setValue(3)
-    assert 'fișier mic' in window.mode_label.text()
+    assert window.mode.text() == 'Fișier mic'
     window.mode.setValue(0)
-    assert window.mode_label.text() == 'Fără pierderi' and not window.resize_check.isEnabled()
+    assert window.mode.text() == 'Fără pierderi' and not window.resize_check.isEnabled()
+    assert [button.text() for button in window.mode.buttons] == ['Fără pierderi', 'Imperceptibil', 'Vizual', 'Fișier mic']
+    assert [button.isChecked() for button in window.mode.buttons] == [True, False, False, False]
     assert 'televizoare' in window.explanation.text()
     window.close()
 
@@ -300,16 +302,16 @@ def test_globe_button_switches_language():
     window.choose_language('en')
     assert window.tagline.text() == 'More images. Less space!'
     assert window.add.text() == '+  Add photos'
-    assert window.mode_label.text() == 'Visual quality · automatic'
+    assert window.mode.text() == 'Visual'
     window.mode.setValue(3)
-    assert 'small file' in window.mode_label.text()
+    assert window.mode.text() == 'Small file'
     window.mode.setValue(0)
-    assert window.mode_label.text() == 'Lossless'
+    assert window.mode.text() == 'Lossless'
     assert window.table.horizontalHeaderItem(3).text() == 'STATUS'
     assert window.clear.text() == 'Clear list'
     window.choose_language('ro')
     assert window.tagline.text() == 'Imagini mai multe. Spațiu mai puțin!'
-    assert window.mode_label.text() == 'Fără pierderi'
+    assert window.mode.text() == 'Fără pierderi'
     window.close()
 
 
@@ -464,3 +466,44 @@ def test_window_fits_a_small_laptop_screen(tmp_path, style):
         assert window.rect().contains(area), (area, window.rect())
     window.close()
     app.setStyle(previous)
+
+
+def test_choices_are_remembered_for_the_next_launch(tmp_path, monkeypatch):
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr('fxjpeg.app.QFileDialog.getExistingDirectory', lambda *args: str(tmp_path))
+    first = Window()
+    first.mode.setValue(1)
+    first.resize_check.setChecked(True)
+    first.edge.setValue(3840)
+    first.destination.setCurrentIndex(2)
+    first.close()
+    asked = []
+    monkeypatch.setattr('fxjpeg.app.QFileDialog.getExistingDirectory', lambda *args: asked.append(1) or '')
+    second = Window()
+    assert second.mode.value() == 1 and second.resize_check.isChecked() and second.edge.value() == 3840
+    assert second.destination.currentIndex() == 2 and second.copy_folder == str(tmp_path)
+    assert not asked, 'restoring must not open a folder dialog'
+    second.close()
+
+
+def test_replacing_originals_is_never_restored(private_preferences):
+    app = QApplication.instance() or QApplication([])
+    first = Window()
+    first.destination.setCurrentIndex(1)
+    first.close()
+    second = Window()
+    assert second.destination.currentIndex() == 0
+    second.close()
+
+
+def test_unusable_saved_choices_fall_back_to_the_defaults(private_preferences, tmp_path):
+    app = QApplication.instance() or QApplication([])
+    store = private_preferences()
+    for key, value in (('mode', 'abc'), ('destination', 2), ('copyFolder', str(tmp_path / 'gone')),
+                       ('resize', 'perhaps'), ('edge', 999999)):
+        store.setValue(key, value)
+    store.sync()
+    window = Window()
+    assert window.mode.value() == 2 and window.destination.currentIndex() == 0 and window.copy_folder is None
+    assert not window.resize_check.isChecked() and window.edge.value() == 2560
+    window.close()
