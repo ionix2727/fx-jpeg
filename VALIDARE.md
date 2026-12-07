@@ -21,7 +21,7 @@
 ## Versiunea 1.3.0 — 7 decembrie 2026
 
 - macOS Apple Silicon (M3 Pro, 18 GB), Python 3.13.2, Pillow 12.1.1, jpegli la commit-ul c7d342c, MozJPEG 4.1.5.
-- Compilarea și testele au trecut pe Ubuntu, Windows și macOS pentru pasul cu jpegli (workflow „Desktop builds”); codul final al versiunii n-a fost încă rulat în CI.
+- Compilarea și testele au trecut pe Ubuntu, Windows și macOS pentru pasul cu jpegli (workflow „Desktop builds”); codul final al versiunii a trecut compilarea și testele pe toate cele trei sisteme, cu autoverificarea din installere.
 - Validare cu uneltele din pachetul compilat, pe copii a două seturi de 20 de fotografii exportate, 6 în paralel. Fără erori, fără rezultate mai mari, fără fișiere temporare rămase; la modurile cu pierderi toate ieșirile sunt baseline 4:2:0, cu ICC și IPTC identice cu sursa.
 
 | Set | Treaptă | Reducere | Timp pe fotografie | Memorie maximă (aprox.) |
@@ -35,6 +35,6 @@
 | 10,7 MP | Vizual | 69,2% | 0,05 s | 1,2 GB |
 | 10,7 MP | Fișier mic | 75,7% | 0,05 s | 1,3 GB |
 
-- Neverificat: afișarea pe un televizor real și aprecierea vizuală a tuturor rezultatelor la 100%. Versiunea nu se publică fără acestea.
-- Pachetul compilat a fost pornit; procesarea prin interfața lui nu a fost parcursă manual.
+- Neverificat: afișarea pe un televizor real și aprecierea vizuală a tuturor rezultatelor la 100%. Versiunea a fost publicată la cererea proprietarului înaintea acestor probe.
+- Instalarea pe Windows și deschiderea interfeței au fost confirmate de proprietar; procesarea unui lot prin interfața pachetelor nu a fost parcursă manual.
 
