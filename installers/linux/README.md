@@ -54,7 +54,9 @@ Download the files for this version from
    ```
 
 The package installs the application in `/opt/fx-jpeg/`, adds the `/usr/bin/fx-jpeg`
-symlink, a menu entry and a 512×512 icon. It contains no post-install script.
+symlink, a menu entry and a 512×512 icon. `apt` installs the system libraries it
+needs; after installing, a post-install script runs `FX JPEG --self-test` and warns
+if any compression level does not work. Python is inside the package.
 
 ## Building it yourself
 

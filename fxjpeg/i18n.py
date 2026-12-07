@@ -502,6 +502,22 @@ STRINGS = {
         'es': 'No se encontró un motor de optimización. Consulta las notas de instalación o reinstala la aplicación.',
         'it': 'Nessun motore di ottimizzazione trovato. Controlla le note di installazione o reinstalla l’app.',
     },
+    'msg_broken_title': {
+        'ro': 'Instalare incompletă',
+        'en': 'Incomplete installation',
+        'de': 'Unvollständige Installation',
+        'fr': 'Installation incomplète',
+        'es': 'Instalación incompleta',
+        'it': 'Installazione incompleta',
+    },
+    'msg_broken_body': {
+        'ro': 'O parte din FX JPEG nu funcționează pe acest calculator. Reinstalează aplicația.\n\n{details}',
+        'en': 'Part of FX JPEG does not work on this computer. Reinstall the app.\n\n{details}',
+        'de': 'Ein Teil von FX JPEG funktioniert auf diesem Computer nicht. Installiere die App neu.\n\n{details}',
+        'fr': 'Une partie de FX JPEG ne fonctionne pas sur cet ordinateur. Réinstallez l’application.\n\n{details}',
+        'es': 'Una parte de FX JPEG no funciona en este equipo. Reinstala la aplicación.\n\n{details}',
+        'it': 'Una parte di FX JPEG non funziona su questo computer. Reinstalla l’app.\n\n{details}',
+    },
     'msg_replace_title': {
         'ro': 'Înlocuiești originalele?', 'en': 'Replace the originals?',
         'de': 'Originale ersetzen?', 'fr': 'Remplacer les originaux ?',

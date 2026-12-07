@@ -19,6 +19,8 @@ OutputBaseFilename=FX-JPEG-{#Version}-Windows-x64-Setup
 Compression=lzma2
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible
+; Python, Qt and the engines are inside the package: only the system itself can be missing.
+MinVersion=10.0
 ArchitecturesInstallIn64BitMode=x64compatible
 ; The in-app updater starts this while FX JPEG is still open.
 CloseApplications=yes
@@ -39,6 +41,27 @@ Type: filesandordirs; Name: "{commonprograms}\FX JPEG"
 
 [Registry]
 Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\FX JPEG"; Flags: deletekey dontcreatekey
+
+[UninstallDelete]
+Type: files; Name: "{app}\selftest.log"
+
+; Run every compression level once with the installed files and say so if one fails.
+[Code]
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Code: Integer;
+  Log: String;
+begin
+  if CurStep <> ssPostInstall then
+    exit;
+  Log := ExpandConstant('{app}\selftest.log');
+  DeleteFile(Log);
+  WizardForm.StatusLabel.Caption := 'Checking the installation...';
+  if not Exec(ExpandConstant('{app}\FX JPEG.exe'), '--self-test "' + Log + '"', '', SW_HIDE,
+              ewWaitUntilTerminated, Code) or (Code <> 0) then
+    SuppressibleMsgBox('FX JPEG was installed, but its self-check failed.' + #13#10 + 'Details: ' + Log,
+                       mbError, MB_OK, IDOK);
+end;
 
 [Run]
 Filename: "{app}\FX JPEG.exe"; Description: "{cm:LaunchProgram,FX JPEG}"; Flags: nowait postinstall skipifsilent

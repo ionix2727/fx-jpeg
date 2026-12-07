@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QMainWindow, QWidget, QVBo
     QTableWidgetItem, QHeaderView, QProgressBar, QMenu, QMessageBox, QFrame, QAbstractItemView,
     QSizePolicy)
 from . import APP_NAME, APP_VERSION, COPYRIGHT, RELEASES_URL, REPO
-from . import updater
+from . import selftest, updater
 from .engine import (Options, Cancelled, discover, process, lossless_variants, undo_batch, cjpegli_path,
                      ssimulacra2_path)
 from .i18n import LANGUAGES, language, set_language, t
@@ -283,6 +283,16 @@ class Worker(QThread):
                 except Cancelled:
                     continue  # stopped mid-photo: it has no result to show
                 self.item.emit(jobs[job], result)
+
+
+class SelfCheck(QThread):
+    """The disk image has no installer step, so every launch confirms the package works."""
+    broken = Signal(list)
+
+    def run(self):
+        found = selftest.problems()
+        if found:
+            self.broken.emit(found)
 
 
 class Scanner(QThread):
@@ -706,6 +716,7 @@ class Window(QMainWindow):
         self.worker = self.scanner = None
         self.busy = False
         self.update_check = None
+        self.self_check = None
         self.copy_folder = None
         self.choosing_folder = False
         self._status = ('status_ready', {}, None)
@@ -1563,10 +1574,18 @@ class Window(QMainWindow):
         # The window handle only exists once shown; blend after it does.
         blend_titlebar(self, PALETTE['canvas'])
 
+    def check_installation_on_launch(self):
+        self.self_check = SelfCheck()
+        self.self_check.broken.connect(self.installation_broken)
+        self.self_check.start()
+
+    def installation_broken(self, found):
+        QMessageBox.warning(self, t('msg_broken_title'), t('msg_broken_body', details='\n'.join(found)))
+
     def closeEvent(self, event):
         # Closing cancels the batch: the engine kills its encoder process, then the
         # threads are joined so no QThread is destroyed while still running.
-        threads = (self.worker, self.scanner, self.update_check)
+        threads = (self.worker, self.scanner, self.update_check, self.self_check)
         for thread in threads:
             if thread is not None and thread.isRunning():
                 thread.requestInterruption()
@@ -1593,5 +1612,6 @@ def main():
         app.setWindowIcon(QIcon(str(icon)))
     window = Window()
     window.show()
+    QTimer.singleShot(0, window.check_installation_on_launch)
     QTimer.singleShot(0, window.check_updates_on_launch)
     sys.exit(app.exec())

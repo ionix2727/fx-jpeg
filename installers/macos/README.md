@@ -37,5 +37,8 @@ disk image is opened instead and you can drag the app across yourself.
   (the bundled Qt 6.10 framework is built with a 13.0 deployment target).
 - The app is ad-hoc signed, not notarised by Apple, which is why the first launch
   needs the **Open Anyway** step.
+- Nothing else has to be installed: Python, Qt and the compression engines are inside
+  the app. A disk image has no install step, so the app checks itself at every launch
+  and says so if something does not work.
 - Everything runs locally: no account, no upload, no telemetry.
 - To remove it, drag **FX JPEG.app** to the Trash.

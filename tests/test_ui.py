@@ -448,3 +448,24 @@ def test_worker_count_leaves_room_for_the_interface(monkeypatch, cores, expected
     import fxjpeg.app as app_module
     monkeypatch.setattr(app_module.os, 'cpu_count', lambda: cores)
     assert app_module.worker_count() == expected
+
+
+@pytest.mark.parametrize('found,warnings', [(['visual: lipsește motorul'], 1), ([], 0)])
+def test_launch_check_warns_only_about_a_broken_installation(monkeypatch, found, warnings):
+    import time as clock
+    import fxjpeg.app as app_module
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    shown = []
+    monkeypatch.setattr(app_module.selftest, 'problems', lambda: found)
+    monkeypatch.setattr(app_module.QMessageBox, 'warning', lambda *args: shown.append(args))
+    window.check_installation_on_launch()
+    deadline = clock.monotonic() + 10
+    while (window.self_check.isRunning() or len(shown) < warnings) and clock.monotonic() < deadline:
+        app.processEvents()
+        clock.sleep(.01)
+    app.processEvents()
+    assert len(shown) == warnings
+    if warnings:
+        assert 'visual: lipsește motorul' in shown[0][2]
+    window.close()

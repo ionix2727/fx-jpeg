@@ -52,7 +52,7 @@ Priority: optional
 Architecture: $ARCH
 Maintainer: FxStudio.ro Team <contact@fxstudio.ro>
 Installed-Size: $SIZE_KB
-Depends: libgl1, libegl1, libdbus-1-3, libfontconfig1, libxkbcommon-x11-0,
+Depends: libc6 (>= 2.35), libstdc++6, libgl1, libegl1, libdbus-1-3, libfontconfig1, libxkbcommon-x11-0,
  libxcb-cursor0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1,
  libxcb-randr0, libxcb-render-util0, libxcb-shape0, libxcb-sync1,
  libxcb-xfixes0, libxcb-xinerama0, libxcb-xkb1
@@ -65,6 +65,21 @@ Description: Local JPEG optimizer with a verified lossless mode
  Everything runs on the computer: no account, no upload, no telemetry.
 CONTROL
 chmod 644 "$STAGE/DEBIAN/control"
+
+# Prove the installed app works. A failure is reported, not fatal: apt would
+# otherwise leave the package half-configured.
+cat > "$STAGE/DEBIAN/postinst" <<'POSTINST'
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+  if "/opt/fx-jpeg/FX JPEG" --self-test; then
+    echo "FX JPEG: self-check passed."
+  else
+    echo "WARNING: FX JPEG is installed, but its self-check failed (see above)." >&2
+  fi
+fi
+POSTINST
+chmod 755 "$STAGE/DEBIAN/postinst"
 
 DEB="$OUT_DIR/FX-JPEG-${VERSION}-Linux-${LABEL}.deb"
 TARBALL="$OUT_DIR/FX-JPEG-${VERSION}-Linux-${LABEL}.tar.gz"

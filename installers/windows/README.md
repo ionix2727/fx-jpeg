@@ -11,7 +11,9 @@ shortcuts, replaces an earlier installation and registers an uninstaller.
 The installer is not code-signed, so SmartScreen may say *Windows protected your PC*:
 choose **More info → Run anyway**.
 
-No Python installation is required.
+Nothing else has to be installed: Python, Qt and the compression engines are inside
+the package. After copying the files the installer runs every compression level once
+and reports if one fails.
 
 ### Portable archive
 

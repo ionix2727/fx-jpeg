@@ -71,7 +71,9 @@ if sys.platform == 'darwin':
     info_path = dist / f'{APP_NAME}.app' / 'Contents' / 'Info.plist'
     info = plistlib.loads(info_path.read_bytes())
     info.update({'CFBundleShortVersionString': APP_VERSION, 'CFBundleVersion': APP_VERSION,
-                 'NSHumanReadableCopyright': COPYRIGHT})
+                 'NSHumanReadableCopyright': COPYRIGHT,
+                 # macOS then refuses an older system with a clear message.
+                 'LSMinimumSystemVersion': '13.0'})
     info_path.write_bytes(plistlib.dumps(info))
     # Writing the plist on a non-HFS volume creates an AppleDouble twin again,
     # and codesign treats it as a nested component and refuses to sign.

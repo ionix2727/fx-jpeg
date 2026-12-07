@@ -12,14 +12,16 @@ git -C vendor/jpegli checkout -q FETCH_HEAD
 git -C vendor/jpegli submodule update -q --init --depth 1 third_party/highway third_party/skcms \
   third_party/libjpeg-turbo third_party/lcms third_party/libpng third_party/zlib third_party/sjpeg
 
-# No PNG/JPEG/GIF/EXR support: both tools read only PPM/PGM and depend on no
-# library the user's computer would have to provide.
+# No PNG/JPEG/GIF/EXR support: both tools read only PPM/PGM. They run on macOS 13+,
+# and on Windows the C++ runtime is linked in, so nothing has to be installed first.
 cmake -S vendor/jpegli -B vendor/jpegli-build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
   -DBUILD_TESTING=OFF -DJPEGLI_ENABLE_DEVTOOLS=ON -DJPEGLI_ENABLE_BENCHMARK=OFF \
   -DJPEGLI_ENABLE_JPEGLI_LIBJPEG=OFF -DJPEGLI_ENABLE_SJPEG=OFF -DJPEGLI_ENABLE_OPENEXR=OFF \
   -DJPEGLI_ENABLE_MANPAGES=OFF -DJPEGLI_ENABLE_DOXYGEN=OFF -DJPEGLI_ENABLE_JNI=OFF \
   -DJPEGLI_BUNDLE_LIBPNG=OFF -DCMAKE_DISABLE_FIND_PACKAGE_PNG=ON -DCMAKE_DISABLE_FIND_PACKAGE_JPEG=ON \
-  -DCMAKE_DISABLE_FIND_PACKAGE_GIF=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5 "$@"
+  -DCMAKE_DISABLE_FIND_PACKAGE_GIF=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+  -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 \
+  -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded "$@"
 cmake --build vendor/jpegli-build --config Release --target cjpegli ssimulacra2 --parallel 3
 
 out=vendor/jpegli-build/tools

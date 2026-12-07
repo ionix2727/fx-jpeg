@@ -17,6 +17,9 @@ jobs:
       matrix:
         os: [macos-latest, ubuntu-22.04, windows-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      # Engines compiled on a newer macOS would refuse to start on an older one.
+      MACOSX_DEPLOYMENT_TARGET: '13.0'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -57,6 +60,12 @@ jobs:
           cp vendor/jpegli/LICENSE assets/jpegli-LICENSE
           cp vendor/jpegli/third_party/highway/LICENSE assets/highway-LICENSE
           cp vendor/jpegli/third_party/lcms/LICENSE assets/lcms-LICENSE
+      - name: Check what the engines require
+        shell: bash
+        run: |
+          suffix=
+          [[ "$RUNNER_OS" == "Windows" ]] && suffix=.exe
+          python scripts/check_binaries.py "bin/cjpegli$suffix" "bin/ssimulacra2$suffix" "bin/mozjpegtran$suffix"
       # PySide6 needs these to load Qt offscreen on a bare Linux runner. The xcb
       # list mirrors the Depends of the .deb, so the build meets the same
       # libraries a user gets from apt.
@@ -87,6 +96,15 @@ jobs:
             bash packaging/macos/make_dmg.sh "$(python -c 'import fxjpeg; print(fxjpeg.APP_VERSION)')"
             ditto -c -k --sequesterRsrc --keepParent "dist/FX JPEG.app" "dist/FX-JPEG-macOS.zip"
           fi
+      - name: Self-test the packaged app
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "macOS" ]]; then
+            "dist/FX JPEG.app/Contents/MacOS/FX JPEG" --self-test
+          else
+            "dist/FX JPEG/FX JPEG" --self-test
+          fi
       - name: Build the Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
@@ -108,6 +126,9 @@ jobs:
           foreach ($file in 'FX JPEG.exe', '_internal\bin\cjpegli.exe', '_internal\bin\ssimulacra2.exe', '_internal\bin\mozjpegtran.exe') {
             if (-not (Test-Path "$app\$file")) { throw "missing after install: $file" }
           }
+          $check = Start-Process "$app\FX JPEG.exe" -ArgumentList '--self-test', "$env:RUNNER_TEMP\selftest.log" -Wait -PassThru
+          if ($check.ExitCode) { Get-Content "$env:RUNNER_TEMP\selftest.log"; throw 'self-test failed' }
+          if (Test-Path "$app\selftest.log") { Get-Content "$app\selftest.log"; throw 'the installer reported a failed self-test' }
           $running = Start-Process "$app\FX JPEG.exe" -PassThru
           Start-Sleep 12
           if ($running.HasExited) { throw "the installed app exited with $($running.ExitCode)" }
