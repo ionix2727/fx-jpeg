@@ -487,6 +487,7 @@ QLabel#metricAccent {{ font-size: 22px; font-weight: 600; color: {accent}; }}
 QLabel#aboutName {{ font-size: 24px; font-weight: 800; color: {ink}; }}
 QFrame#card, QFrame#panel, QFrame#footer {{ background: {surface}; border: 1px solid {line}; border-radius: 12; }}
 QScrollArea#panelScroll, QWidget#panelBody {{ background: transparent; border: 0; }}
+QFrame#creditsBar {{ background: transparent; border: 0; border-top: 1px solid {line}; }}
 QPushButton {{ background: {surface}; border: 1px solid {line}; border-radius: 8px; padding: 8px 14px; font-weight: 600; color: {ink}; }}
 QPushButton:hover {{ background: {soft}; border-color: {primary}; color: {ink}; }}
 QPushButton:focus {{ border-color: {primary}; }}
@@ -859,7 +860,6 @@ class Window(QMainWindow):
         top.addWidget(self.brand)
         top.addWidget(self.tagline, 0, Qt.AlignmentFlag.AlignBottom)
         top.addStretch()
-        top.addWidget(link_button('fxstudio.ro', WEBSITE_URL))
         try:
             saved_theme = int(self.settings.value('theme', 0))
         except (TypeError, ValueError):
@@ -1110,6 +1110,23 @@ class Window(QMainWindow):
             button.setFixedHeight(32)  # the same as the texts: appearing moves nothing
         footer_layout.addLayout(bottom)
         layout.addWidget(footer)
+
+        # Credits: a slim bar of its own, divided from the batch footer by a hairline.
+        credits_bar = QFrame()
+        credits_bar.setObjectName('creditsBar')
+        credits = QHBoxLayout(credits_bar)
+        credits.setContentsMargins(20, 6, 20, 0)
+        credits.setSpacing(6)
+        self.credits_label = make_label(t('credits_label'), 'micro')
+        credits.addWidget(self.credits_label)
+        credits.addWidget(link_button('fxstudio.ro', WEBSITE_URL))
+        credits.addStretch()
+        self.coffee = link_button(t('coffee'), COFFEE_URL, 'coffee')
+        credits.addWidget(self.coffee)
+        credits.addSpacing(6)
+        for kind, title, url in SOCIAL_LINKS:
+            credits.addWidget(icon_button(kind, title, url))
+        layout.addWidget(credits_bar)
 
         self.label_actions()
         self.restore_choices()
@@ -1432,6 +1449,8 @@ class Window(QMainWindow):
         self.start.setToolTip(t('start_tip'))
         self.undo.setText(t('undo'))
         self.reveal.setText(t('reveal'))
+        self.credits_label.setText(t('credits_label'))
+        self.coffee.setText(t('coffee'))
         self.progress_detail.setText(t('progress', pct=self.progress.value() // 10,
                                        done=len(self.results), total=len(self.files)))
         for row in range(self.table.rowCount()):

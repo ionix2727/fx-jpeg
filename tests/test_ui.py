@@ -278,17 +278,18 @@ def test_copy_batch_writes_into_chosen_folder(tmp_path, monkeypatch):
     window.close()
 
 
-def test_credits_and_social_links_live_in_about_and_header():
+def test_footer_credits_coffee_and_social_links():
     import fxjpeg.app as app_module
     app = QApplication.instance() or QApplication([])
     window = Window()
-    assert any(app_module.WEBSITE_URL in b.toolTip() for b in window.findChildren(app_module.QPushButton))
-    dialog = app_module.AboutDialog(window)
-    buttons = dialog.findChildren(app_module.QPushButton)
+    buttons = window.findChildren(app_module.QPushButton)
     for url in (app_module.COFFEE_URL, app_module.WEBSITE_URL, *(url for _, _, url in app_module.SOCIAL_LINKS)):
-        assert any(url in button.toolTip() for button in buttons), f'{url} is missing from About'
+        assert sum(url in button.toolTip() for button in buttons) == 1, f'{url} must be in the footer once'
+    assert 'Credite: FxStudio.ro Team' in [label.text() for label in window.findChildren(app_module.QLabel)]
     assert any('cafea' in button.text() for button in buttons)
-    dialog.close()
+    window.choose_language('en')
+    assert window.coffee.text() == app_module.t('coffee') and window.credits_label.text() == app_module.t('credits_label')
+    window.choose_language('ro')
     window.close()
 
 
