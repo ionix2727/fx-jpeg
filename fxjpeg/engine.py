@@ -78,10 +78,24 @@ def jpegtran_path():
     return found
 
 
-def mozjpeg_path():
-    name = 'mozjpegtran.exe' if sys.platform == 'win32' else 'mozjpegtran'
+def _tool(name):
+    """An engine shipped in bin/ (inside the package or the repo), else one on PATH."""
+    if sys.platform == 'win32':
+        name += '.exe'
     bundled = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent)) / 'bin' / name
     return str(bundled) if bundled.is_file() else shutil.which(name)
+
+
+def mozjpeg_path():
+    return _tool('mozjpegtran')
+
+
+def cjpegli_path():
+    return _tool('cjpegli')
+
+
+def ssimulacra2_path():
+    return _tool('ssimulacra2')
 
 
 def lossless_variants():

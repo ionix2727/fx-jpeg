@@ -1,4 +1,4 @@
-"""Build on the target OS: python scripts/build.py [--jpegtran PATH] [--mozjpeg PATH]."""
+"""Build on the target OS: python scripts/build.py [--jpegtran PATH] [--mozjpeg PATH] [--cjpegli PATH] [--ssimulacra2 PATH]."""
 import argparse
 import os
 import plistlib
@@ -11,11 +11,13 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from fxjpeg import APP_NAME, APP_VERSION, COPYRIGHT
-from fxjpeg.engine import jpegtran_path, mozjpeg_path
+from fxjpeg.engine import cjpegli_path, jpegtran_path, mozjpeg_path, ssimulacra2_path
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--jpegtran', default=jpegtran_path())
 parser.add_argument('--mozjpeg', default=mozjpeg_path())
+parser.add_argument('--cjpegli', default=cjpegli_path())
+parser.add_argument('--ssimulacra2', default=ssimulacra2_path())
 parser.add_argument('--strip-only', action='store_true',
                     help='Only remove AppleDouble ._* files from an existing dist/ and exit')
 args = parser.parse_args()
@@ -42,12 +44,18 @@ if not args.jpegtran or not Path(args.jpegtran).is_file():
     parser.error('Provide a native jpegtran binary with --jpegtran PATH')
 if not args.mozjpeg or not Path(args.mozjpeg).is_file():
     parser.error('Provide a native mozjpegtran binary with --mozjpeg PATH')
+if not args.cjpegli or not Path(args.cjpegli).is_file():
+    parser.error('Provide cjpegli with --cjpegli PATH (see scripts/build_jpegli.sh)')
+if not args.ssimulacra2 or not Path(args.ssimulacra2).is_file():
+    parser.error('Provide ssimulacra2 with --ssimulacra2 PATH (see scripts/build_jpegli.sh)')
 os.chdir(ROOT)
 os.environ.setdefault('PYINSTALLER_CONFIG_DIR', str(ROOT / 'build' / 'pyinstaller-cache'))
 separator = os.pathsep
 command = [sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean', '--windowed',
            '--name', APP_NAME, '--add-binary', f'{Path(args.jpegtran).resolve()}{separator}bin',
            '--add-binary', f'{Path(args.mozjpeg).resolve()}{separator}bin',
+           '--add-binary', f'{Path(args.cjpegli).resolve()}{separator}bin',
+           '--add-binary', f'{Path(args.ssimulacra2).resolve()}{separator}bin',
            '--add-data', f'assets{separator}assets', '--add-data', f'NOTICE.md{separator}.',
            # macOS has no CA file for OpenSSL, so the app carries its own store.
            '--collect-data', 'certifi',

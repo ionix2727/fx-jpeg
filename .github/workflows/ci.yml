@@ -40,6 +40,11 @@ jobs:
           mkdir -p bin
           cp vendor/mozjpeg-build/jpegtran-static bin/mozjpegtran
 
+      - name: Build jpegli tools
+        run: |
+          bash scripts/build_jpegli.sh
+          python scripts/smoke_jpegli.py bin/cjpegli bin/ssimulacra2
+
       - name: Run pytest
         env:
           QT_QPA_PLATFORM: offscreen

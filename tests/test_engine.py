@@ -217,6 +217,11 @@ def test_cancel_aborts_in_flight_photo(photo, monkeypatch):
     assert not list(photo.parent.glob('.fxjpeg-*'))
 
 
+def test_bundled_jpegli_tools_are_found():
+    from fxjpeg import engine
+    assert engine.cjpegli_path() and engine.ssimulacra2_path()
+
+
 def test_appledouble_files_are_not_photos(photo):
     twin = photo.parent / f'._{photo.name}'
     twin.write_bytes(b'\x00\x05\x16\x07' + b'\0' * 64)

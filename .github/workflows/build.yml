@@ -45,6 +45,15 @@ jobs:
       - name: Build mozjpegtran
         shell: bash
         run: cmake --build vendor/mozjpeg-build --config Release --target jpegtran-static --parallel 3
+      - name: Build jpegli tools
+        shell: bash
+        run: bash scripts/build_jpegli.sh
+      - name: Smoke test jpegli tools
+        shell: bash
+        run: |
+          suffix=
+          [[ "$RUNNER_OS" == "Windows" ]] && suffix=.exe
+          python scripts/smoke_jpegli.py "bin/cjpegli$suffix" "bin/ssimulacra2$suffix"
       - name: Prepare engine
         shell: bash
         run: |
@@ -60,6 +69,9 @@ jobs:
           cp vendor/libjpeg-turbo/README.ijg assets/libjpeg-README.ijg
           cp vendor/mozjpeg/LICENSE.md assets/MozJPEG-LICENSE.md
           cp vendor/mozjpeg/README.ijg assets/MozJPEG-README.ijg
+          cp vendor/jpegli/LICENSE assets/jpegli-LICENSE
+          cp vendor/jpegli/third_party/highway/LICENSE assets/highway-LICENSE
+          cp vendor/jpegli/third_party/lcms/LICENSE assets/lcms-LICENSE
       # PySide6 needs these to load Qt offscreen on a bare Linux runner. The xcb
       # list mirrors the Depends of the .deb, so the build meets the same
       # libraries a user gets from apt.
@@ -78,12 +90,15 @@ jobs:
         shell: bash
         run: |
           if [[ "$RUNNER_OS" == "Windows" ]]; then
-            python scripts/build.py --jpegtran bin/jpegtran.exe --mozjpeg bin/mozjpegtran.exe
+            python scripts/build.py --jpegtran bin/jpegtran.exe --mozjpeg bin/mozjpegtran.exe \
+              --cjpegli bin/cjpegli.exe --ssimulacra2 bin/ssimulacra2.exe
           elif [[ "$RUNNER_OS" == "Linux" ]]; then
-            python scripts/build.py --jpegtran bin/jpegtran --mozjpeg bin/mozjpegtran
+            python scripts/build.py --jpegtran bin/jpegtran --mozjpeg bin/mozjpegtran \
+              --cjpegli bin/cjpegli --ssimulacra2 bin/ssimulacra2
             bash packaging/linux/package.sh "$(python -c 'import fxjpeg; print(fxjpeg.APP_VERSION)')"
           else
-            python scripts/build.py --jpegtran bin/jpegtran --mozjpeg bin/mozjpegtran
+            python scripts/build.py --jpegtran bin/jpegtran --mozjpeg bin/mozjpegtran \
+              --cjpegli bin/cjpegli --ssimulacra2 bin/ssimulacra2
             bash packaging/macos/make_dmg.sh "$(python -c 'import fxjpeg; print(fxjpeg.APP_VERSION)')"
             ditto -c -k --sequesterRsrc --keepParent "dist/FX JPEG.app" "dist/FX-JPEG-macOS.zip"
           fi
