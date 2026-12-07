@@ -11,13 +11,12 @@ import time
 from io import BytesIO
 import math
 from PIL import Image, ImageOps, ImageChops, ImageStat, JpegImagePlugin
+from .lossy import TEMP_PREFIX
 
 OUTPUT_FOLDER = 'FX JPEG — Optimizate'
 # Replace mode keeps the original here until the batch is undone or deleted.
 BACKUP_FOLDER = 'FX JPEG — Originale'
 EXTENSIONS = {'.jpg', '.jpeg'}
-# Leftovers of an interrupted run live next to the photo with this prefix.
-TEMP_PREFIX = '.fxjpeg-'
 # Old enough that a temp still owned by a live run is never removed.
 TEMP_MAX_AGE = 3600
 # Visual mode shrinks as far as it can while keeping this fidelity, measured as
