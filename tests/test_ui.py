@@ -28,6 +28,7 @@ def test_window_settings_and_queue(tmp_path):
     app = QApplication.instance() or QApplication([])
     window = Window()
     assert not window.start.isEnabled()
+    window.mode.setValue(0)
     assert not window.resize_check.isEnabled()
     window.mode.setValue(1)
     window.resize_check.setChecked(True)
@@ -134,16 +135,48 @@ def test_close_during_batch_cancels_and_closes(tmp_path, monkeypatch):
     assert window.results == []
 
 
-def test_compact_visual_option_is_available():
+def test_four_levels_with_visual_as_default():
     app = QApplication.instance() or QApplication([])
     window = Window()
-    window.mode.setValue(2)
-    assert 'fișier mic' in window.mode_label.text()
+    assert window.mode.maximum() == 3 and window.mode.value() == 2
     assert window.resize_check.isEnabled()
-    assert '33 dB' in window.explanation.text()
+    window.mode.setValue(1)
+    assert 'Imperceptibil' in window.mode_label.text() and window.resize_check.isEnabled()
+    window.mode.setValue(3)
+    assert 'fișier mic' in window.mode_label.text()
     window.mode.setValue(0)
-    assert window.mode_label.text() == 'Fără pierderi'
-    assert not window.resize_check.isEnabled()
+    assert window.mode_label.text() == 'Fără pierderi' and not window.resize_check.isEnabled()
+    assert 'televizoare' in window.explanation.text()
+    window.close()
+
+
+@pytest.mark.parametrize('level,mode', list(enumerate(['lossless', 'imperceptible', 'visual', 'compact'])))
+def test_slider_position_picks_the_matching_mode(tmp_path, monkeypatch, level, mode):
+    import fxjpeg.app as app_module
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    started = []
+    monkeypatch.setattr(app_module.Worker, 'start', lambda worker: started.append(worker.options.mode))
+    window.scanned([tmp_path / 'a.jpg'])
+    window.mode.setValue(level)
+    window.start_processing()
+    assert started == [mode]
+    window.worker = None
+    window.close()
+
+
+def test_missing_metric_warns_instead_of_failing_every_photo(tmp_path, monkeypatch):
+    import fxjpeg.app as app_module
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    warned, started = [], []
+    monkeypatch.setattr(app_module, 'ssimulacra2_path', lambda: None)
+    monkeypatch.setattr(app_module.QMessageBox, 'warning', lambda *args: warned.append(args))
+    monkeypatch.setattr(app_module.Worker, 'start', lambda worker: started.append(worker))
+    window.scanned([tmp_path / 'a.jpg'])
+    window.mode.setValue(1)
+    window.start_processing()
+    assert warned and not started
     window.close()
 
 
@@ -275,10 +308,11 @@ def test_globe_button_switches_language():
     window.choose_language('en')
     assert window.tagline.text() == 'More images. Less space!'
     assert window.add.text() == '+  Add photos'
-    assert window.mode_label.text() == 'Lossless'
-    window.mode.setValue(2)
+    assert window.mode_label.text() == 'Visual quality · automatic'
+    window.mode.setValue(3)
     assert 'small file' in window.mode_label.text()
     window.mode.setValue(0)
+    assert window.mode_label.text() == 'Lossless'
     assert window.table.horizontalHeaderItem(3).text() == 'STATUS'
     assert window.clear.text() == 'Clear list'
     window.choose_language('ro')

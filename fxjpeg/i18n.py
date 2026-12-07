@@ -154,6 +154,14 @@ STRINGS = {
         'ro': 'Fără pierderi', 'en': 'Lossless', 'de': 'Verlustfrei',
         'fr': 'Sans perte', 'es': 'Sin pérdida', 'it': 'Senza perdita',
     },
+    'mode_imperceptible': {
+        'ro': 'Imperceptibil · per fotografie',
+        'en': 'Imperceptible · per photo',
+        'de': 'Unsichtbar · pro Foto',
+        'fr': 'Imperceptible · par photo',
+        'es': 'Imperceptible · por foto',
+        'it': 'Impercettibile · per foto',
+    },
     'mode_visual': {
         'ro': 'Calitate vizuală · automată',
         'en': 'Visual quality · automatic',
@@ -171,28 +179,36 @@ STRINGS = {
         'it': 'Qualità visiva · file piccolo',
     },
     'why_lossless': {
-        'ro': 'Compară JPEG și MozJPEG.\nVerifică pixelii și păstrează minimul.',
-        'en': 'Compares JPEG and MozJPEG.\nChecks the pixels and keeps the smallest.',
-        'de': 'Vergleicht JPEG und MozJPEG.\nPrüft die Pixel und behält das Kleinste.',
-        'fr': 'Compare JPEG et MozJPEG.\nVérifie les pixels et garde le plus léger.',
-        'es': 'Compara JPEG y MozJPEG.\nVerifica los píxeles y conserva el menor.',
-        'it': 'Confronta JPEG e MozJPEG.\nVerifica i pixel e tiene il più piccolo.',
+        'ro': 'Pixeli identici.\nUnele televizoare nu deschid pozele mari.',
+        'en': 'Identical pixels.\nSome TVs cannot open large results.',
+        'de': 'Identische Pixel.\nManche Fernseher öffnen große Bilder nicht.',
+        'fr': 'Pixels identiques.\nCertains téléviseurs n’ouvrent pas les grandes.',
+        'es': 'Píxeles idénticos.\nAlgunos televisores no abren las grandes.',
+        'it': 'Pixel identici.\nAlcuni televisori non aprono le grandi.',
+    },
+    'why_imperceptible': {
+        'ro': 'Diferențe practic invizibile.\nMai lent: măsoară fiecare fotografie.',
+        'en': 'Practically invisible differences.\nSlower: measures every photo.',
+        'de': 'Praktisch unsichtbare Unterschiede.\nLangsamer: misst jedes Foto.',
+        'fr': 'Différences quasi invisibles.\nPlus lent : mesure chaque photo.',
+        'es': 'Diferencias casi invisibles.\nMás lento: mide cada foto.',
+        'it': 'Differenze quasi invisibili.\nPiù lento: misura ogni foto.',
     },
     'why_visual': {
-        'ro': 'Recodare cât mai mică, cu fidelitate măsurată.\nPot apărea diferențe fine.',
-        'en': 'Smallest re-encode, with measured fidelity.\nSubtle differences may appear.',
-        'de': 'Kleinstmögliche Neukodierung mit gemessener Treue.\nFeine Unterschiede sind möglich.',
-        'fr': 'Réencodage le plus léger, fidélité mesurée.\nDe fines différences sont possibles.',
-        'es': 'Recodificación mínima, con fidelidad medida.\nPueden aparecer diferencias finas.',
-        'it': 'Ricodifica minima, con fedeltà misurata.\nPossono comparire differenze fini.',
+        'ro': 'Fișiere mult mai mici, rapid.\nPot apărea diferențe fine.',
+        'en': 'Much smaller files, fast.\nSubtle differences may appear.',
+        'de': 'Viel kleinere Dateien, schnell.\nFeine Unterschiede sind möglich.',
+        'fr': 'Fichiers bien plus légers, rapide.\nDe fines différences sont possibles.',
+        'es': 'Archivos mucho menores, rápido.\nPueden aparecer diferencias finas.',
+        'it': 'File molto più piccoli, veloce.\nPossono comparire differenze fini.',
     },
     'why_compact': {
-        'ro': 'Compresie maximă (fidelitate ~33 dB).\nFișiere mult mai mici, diferențe vizibile la mărire.',
-        'en': 'Maximum compression (fidelity ~33 dB).\nMuch smaller files, differences show when zoomed in.',
-        'de': 'Maximale Kompression (Treue ~33 dB).\nViel kleinere Dateien, beim Zoomen sichtbare Unterschiede.',
-        'fr': 'Compression maximale (fidélité ~33 dB).\nFichiers bien plus légers, différences visibles au zoom.',
-        'es': 'Compresión máxima (fidelidad ~33 dB).\nArchivos mucho más pequeños, diferencias visibles al ampliar.',
-        'it': 'Compressione massima (fedeltà ~33 dB).\nFile molto più piccoli, differenze visibili ingrandendo.',
+        'ro': 'Compresie maximă.\nDiferențe vizibile la mărire.',
+        'en': 'Maximum compression.\nDifferences show when zoomed in.',
+        'de': 'Maximale Kompression.\nBeim Zoomen sichtbare Unterschiede.',
+        'fr': 'Compression maximale.\nDifférences visibles au zoom.',
+        'es': 'Compresión máxima.\nDiferencias visibles al ampliar.',
+        'it': 'Compressione massima.\nDifferenze visibili ingrandendo.',
     },
     'save': {
         'ro': 'SALVARE', 'en': 'SAVE', 'de': 'SPEICHERN',
@@ -264,12 +280,12 @@ STRINGS = {
         'es': 'Lado largo del resultado', 'it': 'Lato lungo del risultato',
     },
     'traces': {
-        'ro': 'EXIF și profil ICC păstrate în modul fără pierderi.',
-        'en': 'EXIF and the ICC profile are kept in lossless mode.',
-        'de': 'EXIF und ICC-Profil bleiben im verlustfreien Modus erhalten.',
-        'fr': 'EXIF et profil ICC conservés en mode sans perte.',
-        'es': 'EXIF y perfil ICC se conservan en modo sin pérdida.',
-        'it': 'EXIF e profilo ICC mantenuti in modalità senza perdita.',
+        'ro': 'EXIF, ICC și datele de autor sunt păstrate.',
+        'en': 'EXIF, ICC and author credits are kept.',
+        'de': 'EXIF, ICC und Urheberangaben bleiben erhalten.',
+        'fr': 'EXIF, ICC et crédits d’auteur sont conservés.',
+        'es': 'Se conservan EXIF, ICC y los créditos de autor.',
+        'it': 'EXIF, ICC e crediti dell’autore sono conservati.',
     },
     'metric_count': {
         'ro': 'FOTOGRAFII', 'en': 'PHOTOS', 'de': 'FOTOS',
@@ -567,6 +583,14 @@ STRINGS = {
         'de': 'Skaliere und kodiere neu', 'fr': 'Redimensionnement et réencodage',
         'es': 'Redimensionando y recodificando', 'it': 'Ridimensiono e ricodifico',
     },
+    'work_searching': {
+        'ro': 'Caut calitatea',
+        'en': 'Searching for quality',
+        'de': 'Suche die Qualität',
+        'fr': 'Recherche de la qualité',
+        'es': 'Buscando la calidad',
+        'it': 'Cerco la qualità',
+    },
     'work_verifying': {
         'ro': 'Verific rezultatul final', 'en': 'Checking the final result',
         'de': 'Prüfe das Endergebnis', 'fr': 'Vérification du résultat final',
@@ -615,32 +639,32 @@ STRINGS = {
     },
     'help_steps': {
         'ro': ('1. Adaugă fotografii sau un folder întreg.\n'
-               '2. Alege compresia: fără pierderi, vizual sau fișier mic.\n'
+               '2. Alege compresia: fără pierderi, imperceptibil, vizual sau fișier mic.\n'
                '3. Spune unde se salvează rezultatele.\n'
                '4. Opțional, redimensionează la o latură maximă.\n'
                '5. Apasă Optimizează. Poți opri sau anula oricând.'),
         'en': ('1. Add photos or a whole folder.\n'
-               '2. Pick the compression: lossless, visual or small file.\n'
+               '2. Pick the compression: lossless, imperceptible, visual or small file.\n'
                '3. Choose where the results are saved.\n'
                '4. Optionally resize to a maximum edge.\n'
                '5. Press Optimise. You can stop or undo at any time.'),
         'de': ('1. Fotos oder einen ganzen Ordner hinzufügen.\n'
-               '2. Kompression wählen: verlustfrei, visuell oder kleine Datei.\n'
+               '2. Kompression wählen: verlustfrei, unsichtbar, visuell oder kleine Datei.\n'
                '3. Festlegen, wo die Ergebnisse gespeichert werden.\n'
                '4. Optional auf eine maximale Kantenlänge skalieren.\n'
                '5. Auf Optimieren drücken. Jederzeit anhalten oder rückgängig machen.'),
         'fr': ('1. Ajoutez des photos ou un dossier entier.\n'
-               '2. Choisissez la compression : sans perte, visuelle ou fichier léger.\n'
+               '2. Choisissez la compression : sans perte, imperceptible, visuelle ou fichier léger.\n'
                '3. Indiquez où enregistrer les résultats.\n'
                '4. Facultatif : redimensionnez à un bord maximal.\n'
                '5. Lancez Optimiser. Vous pouvez arrêter ou annuler à tout moment.'),
         'es': ('1. Añade fotos o una carpeta completa.\n'
-               '2. Elige la compresión: sin pérdida, visual o archivo pequeño.\n'
+               '2. Elige la compresión: sin pérdida, imperceptible, visual o archivo pequeño.\n'
                '3. Indica dónde se guardan los resultados.\n'
                '4. Opcional: redimensiona a un lado máximo.\n'
                '5. Pulsa Optimizar. Puedes detener o deshacer en cualquier momento.'),
         'it': ('1. Aggiungi foto o un’intera cartella.\n'
-               '2. Scegli la compressione: senza perdita, visiva o file piccolo.\n'
+               '2. Scegli la compressione: senza perdita, impercettibile, visiva o file piccolo.\n'
                '3. Indica dove salvare i risultati.\n'
                '4. Facoltativo: ridimensiona a un lato massimo.\n'
                '5. Premi Ottimizza. Puoi fermarti o annullare in qualsiasi momento.'),

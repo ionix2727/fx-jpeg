@@ -12,7 +12,8 @@ from PySide6.QtWidgets import (QApplication, QDialog, QMainWindow, QWidget, QVBo
     QSizePolicy)
 from . import APP_NAME, APP_VERSION, COPYRIGHT, RELEASES_URL, REPO
 from . import updater
-from .engine import Options, Cancelled, discover, process, lossless_variants, undo_batch
+from .engine import (Options, Cancelled, discover, process, lossless_variants, undo_batch, cjpegli_path,
+                     ssimulacra2_path)
 from .i18n import LANGUAGES, language, set_language, t
 from .macapp import blend_titlebar, set_app_name, set_bundle_info, set_dark_appearance
 
@@ -48,6 +49,7 @@ SOCIAL_LINKS = (
 WORK_KEYS = {
     'Citesc fotografia': 'work_reading',
     'Redimensionez și recodez': 'work_resizing',
+    'Caut calitatea': 'work_searching',
     'Verific rezultatul final': 'work_verifying',
     'Salvez rezultatul verificat': 'work_saving',
 }
@@ -137,7 +139,9 @@ def globe_icon(color, size=18):
 
 THEME_KINDS = ('auto', 'light', 'dark')
 THEME_KEYS = ('theme_auto', 'theme_light', 'theme_dark')
-MODE_KEYS = ('mode_lossless', 'mode_visual', 'mode_compact')
+MODE_KEYS = ('mode_lossless', 'mode_imperceptible', 'mode_visual', 'mode_compact')
+WHY_KEYS = ('why_lossless', 'why_imperceptible', 'why_visual', 'why_compact')
+MODES = ('lossless', 'imperceptible', 'visual', 'compact')
 
 
 def theme_icon(kind, color, size=18):
@@ -815,7 +819,7 @@ class Window(QMainWindow):
         panel_layout.addWidget(self.develop_label)
         panel_layout.addWidget(make_rule())
 
-        # One slider, three strengths: the chosen name sits under the track and
+        # One slider, four strengths: the chosen name sits under the track and
         # the short explanation of what it does sits right beneath it.
         self.compression_label = make_label(t('compression'), 'group')
         panel_layout.addWidget(self.compression_label)
@@ -826,6 +830,7 @@ class Window(QMainWindow):
         self.mode.setPageStep(1)
         self.mode.setTickPosition(QSlider.TickPosition.TicksBelow)
         self.mode.setTickInterval(1)
+        self.mode.setValue(MODES.index('visual'))
         self.mode.valueChanged.connect(self.mode_changed)
         panel_layout.addWidget(self.mode)
         self.mode_label = make_label(t(MODE_KEYS[0]), 'cardTitle')
@@ -1178,7 +1183,7 @@ class Window(QMainWindow):
         self.compression_label.setText(t('compression'))
         self.mode.setAccessibleName(t('compression'))
         self.mode_label.setText(t(MODE_KEYS[self.mode.value()]))
-        self.explanation.setText(t(('why_lossless', 'why_visual', 'why_compact')[self.mode.value()]))
+        self.explanation.setText(t(WHY_KEYS[self.mode.value()]))
         self.save_label.setText(t('save'))
         for index, key in enumerate(('dest_keep', 'dest_replace', 'dest_copy')):
             self.destination.setItemText(index, t(key))
@@ -1273,7 +1278,7 @@ class Window(QMainWindow):
         index = self.mode.value()
         lossless = index == 0
         self.mode_label.setText(t(MODE_KEYS[index]))
-        self.explanation.setText(t(('why_lossless', 'why_visual', 'why_compact')[index]))
+        self.explanation.setText(t(WHY_KEYS[index]))
         if lossless:
             self.resize_check.setChecked(False)
         self.resize_check.setEnabled(not lossless)
@@ -1402,7 +1407,7 @@ class Window(QMainWindow):
             self.mode_changed()
 
     def start_processing(self):
-        modes = ('lossless', 'visual', 'compact')
+        mode = MODES[self.mode.value()]
         dest_idx = self.destination.currentIndex()
         edge = self.edge.value() if self.resize_check.isChecked() else None
         if dest_idx == 2:
@@ -1410,12 +1415,16 @@ class Window(QMainWindow):
                 self.choose_copy_folder()
                 if not self.copy_folder:
                     return
-            options = Options(False, modes[self.mode.value()], edge, copy_folder=self.copy_folder)
+            options = Options(False, mode, edge, copy_folder=self.copy_folder)
         elif dest_idx == 1:
-            options = Options(True, modes[self.mode.value()], edge)
+            options = Options(True, mode, edge)
         else:
-            options = Options(False, modes[self.mode.value()], edge)
-        if options.mode == 'lossless' and not lossless_variants():
+            options = Options(False, mode, edge)
+        if mode == 'lossless':
+            ready = bool(lossless_variants())
+        else:
+            ready = bool(cjpegli_path() and (mode != 'imperceptible' or ssimulacra2_path()))
+        if not ready:
             QMessageBox.warning(self, t('msg_engine_title'), t('msg_engine_body'))
             return
         if options.replace:
