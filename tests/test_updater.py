@@ -278,6 +278,13 @@ def test_asset_choice_prefers_the_native_installer():
     assert updater.asset_choice(assets, 'linux')['name'].endswith('.deb')
 
 
+def test_windows_prefers_the_single_file_installer():
+    assets = [{'name': 'FX-JPEG-Windows-x64.zip'}, {'name': 'FX-JPEG-1.3.0-Windows-x64-Setup.exe'},
+              {'name': 'FX-JPEG-1.3.0-macOS-arm64.dmg'}]
+    assert updater.asset_choice(assets, 'windows')['name'].endswith('-Setup.exe')
+    assert updater.asset_choice(assets, 'macos')['name'].endswith('.dmg')
+
+
 def test_asset_choice_falls_back_to_the_file_type():
     # Old releases used generic names; the suffix is all there is to go on.
     assets = [{'name': 'installer.zip'}]

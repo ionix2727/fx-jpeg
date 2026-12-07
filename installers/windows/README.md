@@ -2,31 +2,26 @@
 
 ## One-step installer
 
-Download `FX-JPEG-Windows-x64.zip` from
-[GitHub Releases](https://github.com/ionix2727/fx-jpeg/releases), extract it, and run
-`setup.bat` as Administrator. It handles everything in one step:
+Download `FX-JPEG-<version>-Windows-x64-Setup.exe` from
+[GitHub Releases](https://github.com/ionix2727/fx-jpeg/releases) and double-click it.
+Windows asks for administrator permission once; there is nothing else to choose.
+It installs to `C:\Program Files\FX JPEG\`, creates Start Menu and Desktop
+shortcuts, replaces an earlier installation and registers an uninstaller.
 
-1. **Copies** the bundled application to `C:\Program Files\FX JPEG\`
-2. **Creates** Start Menu and Desktop shortcuts for all users
-3. **Registers** it in Add/Remove Programs with a working uninstaller
-4. **Mentions** a newer release if one exists on GitHub (it still installs the bundled version)
+The installer is not code-signed, so SmartScreen may say *Windows protected your PC*:
+choose **More info → Run anyway**.
 
-No Python installation is required: the archive contains the frozen application.
+No Python installation is required.
 
-### How to use
+### Portable archive
 
-1. **Extract** the archive (right-click → Extract All)
-2. **Right-click** `setup.bat` → **Run as administrator**
-3. **Wait** for the copy and registration to finish
-4. **Launch** — Start Menu → FX JPEG, or the Desktop shortcut
+`FX-JPEG-Windows-x64.zip` holds the same application. Extract it and run `FX JPEG.exe`,
+or run `setup.bat` to install it.
 
 ### Updating from inside the app
 
-**Help → Check for updates** downloads the archive, verifies it against the
-release's `SHA256SUMS`, extracts it and starts `setup.bat` with `/silent`. That
-mode skips the questions, waits for FX JPEG to close (the executable is locked
-while it runs) and then replaces the installation. Windows asks for
-administrator permission once, through the usual UAC prompt.
+**Help → Check for updates** downloads the installer, verifies it against the
+release's `SHA256SUMS` and opens it; it closes the running app before replacing it.
 
 ### Uninstalling
 
@@ -36,6 +31,4 @@ folder, both shortcuts and the Add/Remove Programs entry.
 ### Notes
 
 - Requires Windows 10 or newer, x64.
-- `setup.bat /silent` is the mode the in-app updater uses; running it by hand
-  without arguments keeps the prompts.
 - Everything runs locally: no account, no upload, no telemetry.

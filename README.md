@@ -17,19 +17,19 @@ Download the installer for your system from the
 
 | System | File | Install |
 | --- | --- | --- |
-| macOS (Apple Silicon) | `FX-JPEG-<version>-macOS-arm64.dmg` | Open the disk image, drag **FX JPEG** to Applications, then right-click → **Open** on first launch. |
-| Windows 10/11 x64 | `FX-JPEG-Windows-x64.zip` | Extract it, right-click `setup.bat` → **Run as administrator**. |
+| macOS (Apple Silicon) | `FX-JPEG-<version>-macOS-arm64.dmg` | Open the disk image and drag **FX JPEG** to Applications. If macOS blocks the first launch: **System Settings → Privacy & Security → Open Anyway**. |
+| Windows 10/11 x64 | `FX-JPEG-<version>-Windows-x64-Setup.exe` | Double-click it and allow the installation. |
 | Linux x64, Debian/Ubuntu | `FX-JPEG-<version>-Linux-x64.deb` | `sudo apt install ./FX-JPEG-<version>-Linux-x64.deb` |
 | Linux x64, no root | `FX-JPEG-<version>-Linux-x64.tar.gz` | Extract it and run `FX JPEG/FX JPEG`. |
 
 The application can update itself: **Help → Check for updates** downloads the package for
 your system, checks it against the `SHA256SUMS` file attached to the release (a truncated or
 tampered download is deleted instead of opened) and installs it — it replaces
-`/Applications/FX JPEG.app` on macOS, runs the bundled installer on Windows, and opens the
+`/Applications/FX JPEG.app` on macOS, opens the installer on Windows, and opens the
 package on Linux. You can run the same check by hand with `sha256sum -c SHA256SUMS` (Linux)
 or `shasum -a 256 -c SHA256SUMS` (macOS).
 The packages are not notarised by Apple or signed with a Windows certificate, so the first
-launch needs the right-click → Open step on macOS and a SmartScreen confirmation on Windows.
+launch needs **Open Anyway** on macOS and **More info → Run anyway** (SmartScreen) on Windows.
 
 #### Build from source
 ```sh
@@ -112,19 +112,19 @@ Descarcă instalatorul potrivit sistemului tău din
 
 | Sistem | Fișier | Instalare |
 | --- | --- | --- |
-| macOS (Apple Silicon) | `FX-JPEG-<versiune>-macOS-arm64.dmg` | Deschide imaginea de disc, trage **FX JPEG** în Applications, apoi clic dreapta → **Open** la prima lansare. |
-| Windows 10/11 x64 | `FX-JPEG-Windows-x64.zip` | Extrage arhiva, clic dreapta pe `setup.bat` → **Run as administrator**. |
+| macOS (Apple Silicon) | `FX-JPEG-<versiune>-macOS-arm64.dmg` | Deschide imaginea de disc și trage **FX JPEG** în Applications. Dacă macOS blochează prima lansare: **System Settings → Privacy & Security → Open Anyway**. |
+| Windows 10/11 x64 | `FX-JPEG-<versiune>-Windows-x64-Setup.exe` | Dublu clic și permite instalarea. |
 | Linux x64, Debian/Ubuntu | `FX-JPEG-<versiune>-Linux-x64.deb` | `sudo apt install ./FX-JPEG-<versiune>-Linux-x64.deb` |
 | Linux x64, fără root | `FX-JPEG-<versiune>-Linux-x64.tar.gz` | Extrage arhiva și rulează `FX JPEG/FX JPEG`. |
 
 Aplicația se poate actualiza singură: **Help → Check for updates** descarcă pachetul pentru
 sistemul tău, îl verifică față de fișierul `SHA256SUMS` atașat versiunii (o descărcare
 trunchiată sau modificată este ștearsă în loc să fie deschisă) și îl instalează — înlocuiește
-`/Applications/FX JPEG.app` pe macOS, rulează instalatorul inclus pe Windows și deschide
+`/Applications/FX JPEG.app` pe macOS, deschide instalatorul pe Windows și deschide
 pachetul pe Linux. Poți face aceeași verificare manual cu `sha256sum -c SHA256SUMS` (Linux)
 sau `shasum -a 256 -c SHA256SUMS` (macOS).
 Pachetele nu sunt notarizate de Apple și nu au certificat Windows, așa că prima lansare cere
-clic dreapta → Open pe macOS și confirmarea SmartScreen pe Windows.
+**Open Anyway** pe macOS și **More info → Run anyway** (SmartScreen) pe Windows.
 
 #### Compilare din surse
 ```sh

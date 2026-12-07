@@ -87,6 +87,31 @@ jobs:
             bash packaging/macos/make_dmg.sh "$(python -c 'import fxjpeg; print(fxjpeg.APP_VERSION)')"
             ditto -c -k --sequesterRsrc --keepParent "dist/FX JPEG.app" "dist/FX-JPEG-macOS.zip"
           fi
+      - name: Build the Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $where = "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe", "$env:ProgramFiles\Inno Setup *\ISCC.exe"
+          if (-not (Get-ChildItem $where -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
+          $iscc = (Get-ChildItem $where -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+          $version = python -c "import fxjpeg; print(fxjpeg.APP_VERSION)"
+          & $iscc "/DVersion=$version" packaging\windows\fx-jpeg.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Install it and start the app
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem dist\FX-JPEG-*-Windows-x64-Setup.exe).FullName
+          $install = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+          if ($install.ExitCode) { throw "installer exited with $($install.ExitCode)" }
+          $app = "$env:ProgramFiles\FX JPEG"
+          foreach ($file in 'FX JPEG.exe', '_internal\bin\cjpegli.exe', '_internal\bin\ssimulacra2.exe', '_internal\bin\mozjpegtran.exe') {
+            if (-not (Test-Path "$app\$file")) { throw "missing after install: $file" }
+          }
+          $running = Start-Process "$app\FX JPEG.exe" -PassThru
+          Start-Sleep 12
+          if ($running.HasExited) { throw "the installed app exited with $($running.ExitCode)" }
+          $running.Kill()
       - name: Create Windows portable archive
         if: runner.os == 'Windows'
         shell: bash
@@ -138,7 +163,9 @@ jobs:
         if: runner.os == 'Windows'
         with:
           name: FX-JPEG-Windows-x64
-          path: dist/FX-JPEG-Windows-x64.zip
+          path: |
+            dist/FX-JPEG-*-Windows-x64-Setup.exe
+            dist/FX-JPEG-Windows-x64.zip
       - uses: actions/upload-artifact@v4
         if: runner.os == 'macOS'
         with:
