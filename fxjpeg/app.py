@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt, QThread, QTimer, Signal, QUrl, QSettings, QPointF
 from PySide6.QtGui import (QAction, QColor, QDesktopServices, QFont, QGuiApplication, QIcon,
     QKeySequence, QPainter, QPainterPath, QPalette, QPen, QPixmap, QPolygonF)
 from PySide6.QtWidgets import (QApplication, QDialog, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-    QLabel, QPushButton, QToolButton, QFileDialog, QComboBox, QCheckBox, QSpinBox, QSlider,
+    QLabel, QPushButton, QToolButton, QFileDialog, QComboBox, QCheckBox, QSpinBox, QSlider, QScrollArea,
     QTableWidget,
     QTableWidgetItem, QHeaderView, QProgressBar, QMenu, QMessageBox, QFrame, QAbstractItemView,
     QSizePolicy)
@@ -255,6 +255,11 @@ class ElidedLabel(QLabel):
         self.setToolTip(self._full if shown != self._full else '')
 
 
+def settings_store():
+    """Where the preferences live; tests point it somewhere else."""
+    return QSettings('FXStudio', 'FX JPEG')
+
+
 def worker_count():
     """Photos processed at once: two cores stay free, and six already saturate a disk."""
     return min(max((os.cpu_count() or 1) - 2, 1), 6)
@@ -385,7 +390,7 @@ QLabel#metric {{ font-size: 22px; font-weight: 600; color: {ink}; }}
 QLabel#metricAccent {{ font-size: 22px; font-weight: 600; color: {accent}; }}
 QLabel#aboutName {{ font-size: 24px; font-weight: 800; color: {ink}; }}
 QFrame#card, QFrame#panel, QFrame#footer {{ background: {surface}; border: 1px solid {line}; border-radius: 12; }}
-QFrame#creditsBar {{ background: transparent; border: 0; border-top: 1px solid {line}; }}
+QScrollArea#panelScroll, QWidget#panelBody {{ background: transparent; border: 0; }}
 QPushButton {{ background: {surface}; border: 1px solid {line}; border-radius: 8px; padding: 8px 14px; font-weight: 600; color: {ink}; }}
 QPushButton:hover {{ background: {soft}; border-color: {primary}; color: {ink}; }}
 QPushButton:focus {{ border-color: {primary}; }}
@@ -720,20 +725,21 @@ class Window(QMainWindow):
         self.copy_folder = None
         self.choosing_folder = False
         self._status = ('status_ready', {}, None)
-        self.settings = QSettings('FXStudio', 'FX JPEG')
+        self.settings = settings_store()
         saved_language = self.settings.value('language', LANGUAGES[0][0])
         set_language(saved_language if isinstance(saved_language, str) else LANGUAGES[0][0])
         self.setWindowTitle(t('window_title'))
-        self.resize(1180, 880)
-        # The develop panel needs its full height to keep helper text out of the
-        # controls; below this the window would squeeze the labels together.
-        self.setMinimumSize(940, 840)
+        # Fits a 1366×768 laptop and Full HD scaled to 150%; the settings panel scrolls.
+        self.setMinimumSize(900, 600)
+        screen = QGuiApplication.primaryScreen()
+        area = screen.availableGeometry() if screen else None
+        self.resize(min(1180, area.width()) if area else 1180, min(840, area.height()) if area else 840)
         self.setAcceptDrops(True)
         root = QWidget()
         self.setCentralWidget(root)
         layout = QVBoxLayout(root)
-        layout.setContentsMargins(28, 18, 28, 0)
-        layout.setSpacing(14)
+        layout.setContentsMargins(24, 12, 24, 12)
+        layout.setSpacing(10)
 
         self.build_menu()
 
@@ -745,6 +751,7 @@ class Window(QMainWindow):
         top.addWidget(self.brand)
         top.addWidget(self.tagline, 0, Qt.AlignmentFlag.AlignBottom)
         top.addStretch()
+        top.addWidget(link_button('fxstudio.ro', WEBSITE_URL))
         try:
             saved_theme = int(self.settings.value('theme', 0))
         except (TypeError, ValueError):
@@ -786,7 +793,8 @@ class Window(QMainWindow):
         table_card = QFrame()
         table_card.setObjectName('card')
         table_layout = QVBoxLayout(table_card)
-        table_layout.setContentsMargins(0, 0, 0, 0)
+        # Inset so the square table never pokes out of the card's rounded corners.
+        table_layout.setContentsMargins(1, 1, 1, 10)
         table_layout.setSpacing(0)
         table_head = QHBoxLayout()
         table_head.setContentsMargins(16, 13, 16, 11)
@@ -836,9 +844,22 @@ class Window(QMainWindow):
         panel = QFrame()
         panel.setObjectName('panel')
         panel.setFixedWidth(320)
-        panel_layout = QVBoxLayout(panel)
-        panel_layout.setContentsMargins(20, 18, 20, 18)
-        panel_layout.setSpacing(12)
+        frame = QVBoxLayout(panel)
+        frame.setContentsMargins(1, 1, 1, 1)
+        scroll = QScrollArea()
+        scroll.setObjectName('panelScroll')
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        body = QWidget()
+        body.setObjectName('panelBody')
+        scroll.setWidget(body)
+        scroll.viewport().setAutoFillBackground(False)
+        body.setAutoFillBackground(False)
+        frame.addWidget(scroll)
+        panel_layout = QVBoxLayout(body)
+        panel_layout.setContentsMargins(19, 15, 19, 15)
+        panel_layout.setSpacing(10)
         self.develop_label = make_label(t('develop'), 'section')
         panel_layout.addWidget(self.develop_label)
         panel_layout.addWidget(make_rule())
@@ -911,8 +932,8 @@ class Window(QMainWindow):
         footer = QFrame()
         footer.setObjectName('footer')
         footer_layout = QVBoxLayout(footer)
-        footer_layout.setContentsMargins(20, 16, 20, 16)
-        footer_layout.setSpacing(12)
+        footer_layout.setContentsMargins(20, 12, 20, 10)
+        footer_layout.setSpacing(8)
 
         summary = QHBoxLayout()
         summary.setSpacing(36)
@@ -979,24 +1000,6 @@ class Window(QMainWindow):
         bottom.addWidget(self.reveal)
         footer_layout.addLayout(bottom)
         layout.addWidget(footer)
-
-        # Credits: a bar of its own, divided from the batch footer by a hairline.
-        credits_bar = QFrame()
-        credits_bar.setObjectName('creditsBar')
-        credits = QHBoxLayout(credits_bar)
-        credits.setContentsMargins(20, 11, 20, 13)
-        credits.setSpacing(6)
-        self.credits_label = make_label(t('credits_label'), 'micro')
-        credits.addWidget(self.credits_label)
-        credits.addWidget(link_button('fxstudio.ro', WEBSITE_URL))
-        credits.addStretch()
-        self.coffee = link_button(t('coffee'), COFFEE_URL, 'coffee')
-        credits.addWidget(self.coffee)
-        credits.addSpacing(6)
-        self.social_buttons = [icon_button(kind, title, url) for kind, title, url in SOCIAL_LINKS]
-        for button in self.social_buttons:
-            credits.addWidget(button)
-        layout.addWidget(credits_bar)
 
         self.mode_changed()
         self.update_destination_note()
@@ -1226,8 +1229,6 @@ class Window(QMainWindow):
         self.start.setToolTip(t('start_tip'))
         self.undo.setText(t('undo'))
         self.reveal.setText(t('reveal'))
-        self.credits_label.setText(t('credits_label'))
-        self.coffee.setText(t('coffee'))
         self.progress_detail.setText(t('progress', pct=self.progress.value() // 10,
                                        done=len(self.results), total=len(self.files)))
         for row in range(self.table.rowCount()):

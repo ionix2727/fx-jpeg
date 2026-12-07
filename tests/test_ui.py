@@ -1,15 +1,9 @@
 import os
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 import pytest
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QPoint, QRect
 from PySide6.QtWidgets import QApplication
 from fxjpeg.app import Window
-
-
-@pytest.fixture(autouse=True)
-def romanian_interface():
-    '''Persisted preferences are real; tests always start in the source language.'''
-    QSettings('FXStudio', 'FX JPEG').setValue('language', 'ro')
 
 
 def test_titlebar_blend_survives_a_headless_window():
@@ -283,19 +277,17 @@ def test_copy_batch_writes_into_chosen_folder(tmp_path, monkeypatch):
     window.close()
 
 
-def test_footer_credits_and_social_links():
+def test_credits_and_social_links_live_in_about_and_header():
     import fxjpeg.app as app_module
     app = QApplication.instance() or QApplication([])
     window = Window()
-    tips, texts = [], []
-    for button in window.findChildren(app_module.QPushButton):
-        texts.append(button.text())
-        tips.append(button.toolTip())
-    assert 'Credite: FxStudio.ro Team' in [label.text() for label in window.findChildren(app_module.QLabel)]
-    for url in (app_module.COFFEE_URL, app_module.WEBSITE_URL,
-                *(url for _, _, url in app_module.SOCIAL_LINKS)):
-        assert any(url in tip for tip in tips), f'{url} is missing from the credits row'
-    assert any('cafea' in text for text in texts)
+    assert any(app_module.WEBSITE_URL in b.toolTip() for b in window.findChildren(app_module.QPushButton))
+    dialog = app_module.AboutDialog(window)
+    buttons = dialog.findChildren(app_module.QPushButton)
+    for url in (app_module.COFFEE_URL, app_module.WEBSITE_URL, *(url for _, _, url in app_module.SOCIAL_LINKS)):
+        assert any(url in button.toolTip() for button in buttons), f'{url} is missing from About'
+    assert any('cafea' in button.text() for button in buttons)
+    dialog.close()
     window.close()
 
 
@@ -318,23 +310,6 @@ def test_globe_button_switches_language():
     window.choose_language('ro')
     assert window.tagline.text() == 'Imagini mai multe. Spațiu mai puțin!'
     assert window.mode_label.text() == 'Fără pierderi'
-    window.close()
-
-
-def test_intro_block_removed_and_credits_bar_separate():
-    import fxjpeg.app as app_module
-    app = QApplication.instance() or QApplication([])
-    window = Window()
-    texts = [label.text() for label in window.findChildren(app_module.QLabel)]
-    assert not any('Fotografii mari' in text for text in texts)
-    assert not any('în câțiva pași' in text for text in texts)
-    bars = [frame for frame in window.findChildren(app_module.QFrame)
-            if frame.objectName() == 'creditsBar']
-    assert len(bars) == 1
-    footer = [frame for frame in window.findChildren(app_module.QFrame)
-              if frame.objectName() == 'footer'][0]
-    assert not footer.isAncestorOf(window.credits_label)
-    assert bars[0].isAncestorOf(window.credits_label)
     window.close()
 
 
@@ -469,3 +444,23 @@ def test_launch_check_warns_only_about_a_broken_installation(monkeypatch, found,
     if warnings:
         assert 'visual: lipsește motorul' in shown[0][2]
     window.close()
+
+
+@pytest.mark.parametrize('style', [None, 'Fusion'])
+def test_window_fits_a_small_laptop_screen(tmp_path, style):
+    app = QApplication.instance() or QApplication([])
+    previous = app.style().objectName()
+    if style:
+        app.setStyle(style)
+    window = Window()
+    window.scanned([tmp_path / f'{i}.jpg' for i in range(30)])
+    window.stop.show()
+    window.show()
+    window.resize(900, 600)
+    app.processEvents()
+    assert window.width() <= 900 and window.height() <= 600, window.size()
+    for button in (window.start, window.stop):
+        area = QRect(button.mapTo(window, QPoint(0, 0)), button.size())
+        assert window.rect().contains(area), (area, window.rect())
+    window.close()
+    app.setStyle(previous)
