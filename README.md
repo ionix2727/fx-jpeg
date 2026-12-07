@@ -40,25 +40,28 @@ python scripts/build.py
 
 ### Quality Modes
 
-- **Lossless** (default): Compares the original with JPEG Standard optimized, JPEG Progressive and MozJPEG Progressive. Each variant is decoded and compared by SHA-256 of the pixels, colour mode, dimensions and metadata. The smallest verified variant is kept. No intended metadata is removed.
+Four levels, left to right on the slider. Every result is a `.jpg`, and it is never larger than the original unless you ask for resizing.
 
-- **Visual quality**: Progressive recoding that lowers quality as much as fidelity allows: qualities 70, 74, 78, 82, 86, 90 and 95 are tried in ascending order and the first variant whose difference from the decoded original is at least 40 dB PSNR is kept; if none qualify, the variant with the highest fidelity is kept. Subsampling is taken from the original (4:2:0 stays 4:2:0, 4:4:4 stays 4:4:4). Fine differences may exist; this is not guaranteed lossless compression. EXIF, ICC profile and XMP are preserved; other metadata may be omitted. Orientation EXIF is applied. Resizing changes pixels, preserves proportions and does not enlarge small images. Photos are processed sequentially to limit memory.
+- **Lossless**: MozJPEG rewrites the file without touching the pixels; the result is verified by SHA-256 of the pixels, colour mode, dimensions and metadata. The gain is small (often a few percent, nothing for files already optimized). The output is progressive, and **some TVs cannot open large progressive files**.
+- **Imperceptible**: each photo is encoded with jpegli and measured with SSIMULACRA2, and the smallest result that still scores 85 or more is kept. On the metric's own scale, 85 means indistinguishable from the original when flipping between them at 100%. It is the slowest level and needs up to a few gigabytes of memory; the number of photos measured at once follows the installed RAM. A photo too large to measure on the computer is encoded at a conservative fixed setting instead.
+- **Visual quality** (default): jpegli at distance 1.5, one pass.
+- **Small file**: jpegli at distance 2.5, one pass. Differences show when zoomed in.
 
-- **Small file**: Same procedure, with the fidelity floor lowered to 33 dB and qualities 52, 58, 65, 72, 80, 88 and 95. Results are much smaller (typically 40–50% for ordinary photos), but differences may be visible at large sizes and on fine gradients. Lossy recoding is kept. Remains an EXIF and ICC profile preserving recoding. Neither mode is a perceptual-quality guarantee.
+The three lossy levels write baseline (sequential) 4:2:0 JPEG, which TVs and older viewers expect. They apply the EXIF orientation, convert CMYK to sRGB, and write back EXIF, the ICC profile, XMP and the IPTC block (credits, captions). Other metadata, including embedded thumbnails and comments, is dropped. Resizing preserves proportions and never enlarges. Several photos are processed at once.
+
+Measured on two sets of 20 exported photos (11 and 17 megapixels): Imperceptible saved 56–61%, Visual 69–85%, Small file 76–89%. These are examples, not a promise for every photo, and no level has been verified on every television.
 
 If you keep originals, the copies occupy additional space. The total shown represents the reduction of the results compared to the originals, not the actual disk space freed.
 
 ### Development
 
-Requires Python 3.13, macOS 13+, Windows 10/11 x64 or Linux x64, native jpegtran from libjpeg-turbo and native mozjpegtran from MozJPEG 4.1.5. The bundled package includes both engines.
+Requires Python 3.13, macOS 13+, Windows 10/11 x64 or Linux x64, native mozjpegtran from MozJPEG 4.1.5, and cjpegli and ssimulacra2 from jpegli. The bundled package includes all of them.
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
-# macOS, if jpegtran is not installed:
-brew install jpeg-turbo
-# Compile MozJPEG per instructions below.
+# Compile MozJPEG and jpegli per the instructions below.
 python main.py
 python -m pytest -q
 python scripts/build.py
@@ -75,11 +78,17 @@ cp vendor/mozjpeg-build/jpegtran-static bin/mozjpegtran
 
 On Windows, the resulting executable is `vendor/mozjpeg-build/Release/jpegtran-static.exe`; copy it as `bin/mozjpegtran.exe`.
 
-On Windows, activate the environment with `.venv\Scripts\activate`, use `python` and put `jpegtran.exe` and `mozjpegtran.exe` in `bin/`, or point them with `python scripts/build.py --jpegtran C:\path\jpegtran.exe --mozjpeg C:\path\mozjpegtran.exe`. The engine can be compiled statically from libjpeg-turbo per the included workflow. It does not depend on Homebrew on the recipient computer if you use the compiled application.
+For jpegli (`cjpegli` and `ssimulacra2`), run the script that fetches the pinned commit and builds both statically into `bin/` (needs git, CMake and a C++ compiler; on Windows run it from Git Bash):
+
+```sh
+bash scripts/build_jpegli.sh
+```
+
+On Windows, activate the environment with `.venv\Scripts\activate`, use `python` and put the engines in `bin/`, or point them with `python scripts/build.py --mozjpeg C:\path\mozjpegtran.exe --cjpegli C:\path\cjpegli.exe --ssimulacra2 C:\path\ssimulacra2.exe`. It does not depend on Homebrew on the recipient computer if you use the compiled application.
 
 ### Packaging
 
-The `.github/workflows/build.yml` workflow, triggered manually or by a `v*` tag, compiles both static engines, runs the tests and produces the DMG, the Windows archive and the Linux `.deb`/`.tar.gz`. On a `v*` tag it also attaches those files to the GitHub release, which is what the in-app updater downloads. The macOS local bundle is in `dist/FX JPEG.app`. The macOS app is ad-hoc signed (not notarised) and the Windows installer is not code-signed, so both platforms show a first-launch warning.
+The `.github/workflows/build.yml` workflow, triggered manually or by a `v*` tag, compiles the static engines, runs the tests and produces the DMG, the Windows archive and the Linux `.deb`/`.tar.gz`. On a `v*` tag it also attaches those files to the GitHub release, which is what the in-app updater downloads. The macOS local bundle is in `dist/FX JPEG.app`. The macOS app is ad-hoc signed (not notarised) and the Windows installer is not code-signed, so both platforms show a first-launch warning.
 
 ### Verification
 
@@ -126,25 +135,28 @@ python scripts/build.py
 
 ### Moduri de calitate
 
-- **Fără pierderi** (implicit): Compară originalul cu JPEG Standard optimizat, JPEG Progressive și MozJPEG Progressive. Fiecare variantă este decodată și comparată prin amprenta SHA-256 a pixelilor, modul de culoare, dimensiunile și metadate. Se păstrează cea mai mică variantă verificată. Nicio metadată intencională nu este eliminată.
+Patru trepte, de la stânga la dreapta pe cursor. Fiecare rezultat este un `.jpg` și nu e niciodată mai mare decât originalul, în afară de cazul în care ceri redimensionare.
 
-- **Calitate vizuală**: Recodare progresivă care coboară calitatea cât permite fidelitatea: se încearcă, în ordine crescătoare, calitățile 70, 74, 78, 82, 86, 90 și 95 și se păstrează prima variantă a cărei diferență față de originalul decodat are un PSNR de cel puțin 40 dB; dacă niciuna nu atinge pragul, se păstrează varianta cu fidelitatea cea mai mare. Subeșantionarea culorii este preluată din original (4:2:0 rămâne 4:2:0, 4:4:4 rămâne 4:4:4). Pot exista diferențe fine; nu reprezintă compresie matematic fără pierderi. Păstrează EXIF, profilul ICC și XMP; alte metadate pot fi omise. Orientarea EXIF este aplicată. Redimensionarea schimbă pixelii, păstrează proporțiile și nu mărește imaginile mici. Fotografiile sunt procesate secvențial pentru a limita memoria.
+- **Fără pierderi**: MozJPEG rescrie fișierul fără să atingă pixelii; rezultatul e verificat prin SHA-256 al pixelilor, modul de culoare, dimensiuni și metadate. Câștigul e mic (de obicei câteva procente, nimic la fișierele deja optimizate). Ieșirea este progresivă, iar **unele televizoare nu deschid fișiere progresive mari**.
+- **Imperceptibil**: fiecare fotografie e codată cu jpegli și măsurată cu SSIMULACRA2, iar cel mai mic rezultat cu scor de cel puțin 85 e păstrat. Pe scara metricii, 85 înseamnă că nu deosebești rezultatul de original nici comutând între ele la 100%. E treapta cea mai lentă și cere până la câțiva gigaocteți de memorie; numărul fotografiilor măsurate simultan depinde de RAM. O fotografie prea mare pentru a fi măsurată pe calculator se codează la o setare fixă, prudentă.
+- **Calitate vizuală** (implicit): jpegli la distanța 1.5, o singură codare.
+- **Fișier mic**: jpegli la distanța 2.5, o singură codare. Diferențele se văd la mărire.
 
-- **Fișier mic**: Aceleași proceduri, cu pragul de fidelitate coborât la 33 dB și calitățile 52, 58, 65, 72, 80, 88 și 95. Rezultatele sunt mult mai mici (de obicei 40–50% la fotografii obișnuite), dar diferențele se pot observa la mărire și pe degradeuri fine. Rămâne o recodare cu pierderi. Păstrează EXIF și profilul ICC. Niciuna dintre moduri nu este o garanție de calitate percepțională.
+Cele trei trepte cu pierderi scriu JPEG baseline (secvențial) 4:2:0, formatul așteptat de televizoare și vizualizatoare mai vechi. Aplică orientarea EXIF, convertesc CMYK în sRGB și rescriu EXIF, profilul ICC, XMP și blocul IPTC (autor, legendă). Alte metadate, inclusiv miniaturile încorporate și comentariile, se pierd. Redimensionarea păstrează proporțiile și nu mărește. Mai multe fotografii sunt procesate simultan.
+
+Măsurat pe două seturi de câte 20 de fotografii exportate (11 și 17 megapixeli): Imperceptibil a economisit 56–61%, Vizual 69–85%, Fișier mic 76–89%. Sunt exemple, nu o promisiune pentru orice fotografie, și nicio treaptă n-a fost verificată pe orice televizor.
 
 Dacă păstrezi originalele, copiile ocupă spațiu suplimentar. Totalul afișat reprezintă reducerea dimensiunii rezultatelor față de originale, nu spațiul efectiv eliberat pe disc.
 
 ### Dezvoltare
 
-Necesită Python 3.13, macOS 13+, Windows 10/11 x64 sau Linux x64, jpegtran nativ din libjpeg-turbo și mozjpegtran nativ din MozJPEG 4.1.5. Pachetul compilat include ambele motoare.
+Necesită Python 3.13, macOS 13+, Windows 10/11 x64 sau Linux x64, mozjpegtran nativ din MozJPEG 4.1.5, plus cjpegli și ssimulacra2 din jpegli. Pachetul compilat le include pe toate.
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
-# macOS, dacă jpegtran nu este instalat:
-brew install jpeg-turbo
-# Compilează și MozJPEG conform instrucțiunilor de mai jos.
+# Compilează MozJPEG și jpegli conform instrucțiunilor de mai jos.
 python main.py
 python -m pytest -q
 python scripts/build.py
@@ -161,11 +173,17 @@ cp vendor/mozjpeg-build/jpegtran-static bin/mozjpegtran
 
 Pe Windows, executabilul rezultat este `vendor/mozjpeg-build/Release/jpegtran-static.exe`; copiază-l ca `bin/mozjpegtran.exe`.
 
-Pe Windows, activează mediul cu `.venv\Scripts\activate`, folosește `python` și pune `jpegtran.exe` și `mozjpegtran.exe` în `bin/`, sau indică-le prin `python scripts/build.py --jpegtran C:\path\jpegtran.exe --mozjpeg C:\path\mozjpegtran.exe`. Motorul poate fi compilat static din libjpeg-turbo conform workflow-ului inclus. Nu depinde de Homebrew pe calculatorul destinatar dacă folosești aplicația compilată.
+Pentru jpegli (`cjpegli` și `ssimulacra2`), rulează scriptul care descarcă commit-ul fixat și le compilează static în `bin/` (cere git, CMake și un compilator C++; pe Windows rulează-l din Git Bash):
+
+```sh
+bash scripts/build_jpegli.sh
+```
+
+Pe Windows, activează mediul cu `.venv\Scripts\activate`, folosește `python` și pune motoarele în `bin/`, sau indică-le prin `python scripts/build.py --mozjpeg C:\path\mozjpegtran.exe --cjpegli C:\path\cjpegli.exe --ssimulacra2 C:\path\ssimulacra2.exe`. Nu depinde de Homebrew pe calculatorul destinatar dacă folosești aplicația compilată.
 
 ### Pachete
 
-Workflow-ul `.github/workflows/build.yml`, pornit manual sau printr-un tag `v*`, compilează ambele motoare statice, rulează testele și produce DMG-ul, arhiva Windows și pachetele Linux `.deb`/`.tar.gz`. La un tag `v*` le atașează și versiunii GitHub, de unde le descarcă updater-ul din aplicație. Aplicația locală macOS este în `dist/FX JPEG.app`. Aplicația macOS este semnată ad-hoc (nu notarizată), iar instalatorul Windows nu are certificat de semnare, așa că ambele afișează un avertisment la prima lansare.
+Workflow-ul `.github/workflows/build.yml`, pornit manual sau printr-un tag `v*`, compilează motoarele statice, rulează testele și produce DMG-ul, arhiva Windows și pachetele Linux `.deb`/`.tar.gz`. La un tag `v*` le atașează și versiunii GitHub, de unde le descarcă updater-ul din aplicație. Aplicația locală macOS este în `dist/FX JPEG.app`. Aplicația macOS este semnată ad-hoc (nu notarizată), iar instalatorul Windows nu are certificat de semnare, așa că ambele afișează un avertisment la prima lansare.
 
 ### Verificări
 

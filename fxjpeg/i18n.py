@@ -549,12 +549,12 @@ STRINGS = {
         'fr': 'Version {version}', 'es': 'Versión {version}', 'it': 'Versione {version}',
     },
     'about_description': {
-        'ro': 'Optimizează JPEG-uri pe calculatorul tău: compară variantele, verifică pixelii și păstrează rezultatul cel mai mic. Fără cont, fără upload.',
-        'en': 'Optimizes JPEG files on your computer: compares candidates, checks the pixels and keeps the smallest result. No account, no upload.',
-        'de': 'Optimiert JPEG-Dateien auf deinem Computer: vergleicht Varianten, prüft die Pixel und behält das kleinste Ergebnis. Kein Konto, kein Upload.',
-        'fr': 'Optimise les fichiers JPEG sur votre ordinateur : compare les variantes, vérifie les pixels et garde le résultat le plus léger. Sans compte, sans envoi.',
-        'es': 'Optimiza archivos JPEG en tu equipo: compara variantes, verifica los píxeles y conserva el resultado más pequeño. Sin cuenta, sin subidas.',
-        'it': 'Ottimizza i file JPEG sul tuo computer: confronta le varianti, verifica i pixel e tiene il risultato più piccolo. Nessun account, nessun upload.',
+        'ro': 'Micșorează fișiere JPEG pe calculatorul tău, în patru trepte: de la fără pierderi la fișier mic. Fără cont, fără upload.',
+        'en': 'Shrinks JPEG files on your computer in four levels, from lossless to small file. No account, no upload.',
+        'de': 'Verkleinert JPEG-Dateien auf deinem Computer in vier Stufen, von verlustfrei bis kleine Datei. Kein Konto, kein Upload.',
+        'fr': 'Réduit les fichiers JPEG sur votre ordinateur en quatre niveaux, de sans perte à fichier léger. Sans compte, sans envoi.',
+        'es': 'Reduce archivos JPEG en tu equipo en cuatro niveles, de sin pérdida a archivo pequeño. Sin cuenta, sin subidas.',
+        'it': 'Riduce i file JPEG sul tuo computer in quattro livelli, da senza perdita a file piccolo. Nessun account, nessun upload.',
     },
     'about_close': {
         'ro': 'Închide', 'en': 'Close', 'de': 'Schließen',

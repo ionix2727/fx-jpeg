@@ -63,7 +63,8 @@ From the repository root:
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
-python scripts/build.py --jpegtran bin/jpegtran --mozjpeg bin/mozjpegtran
+bash scripts/build_jpegli.sh
+python scripts/build.py --mozjpeg bin/mozjpegtran
 packaging/linux/package.sh <version> "dist/FX JPEG"
 ```
 
@@ -83,5 +84,5 @@ packaging/linux/package.sh <version> "dist/FX JPEG"
   them Qt exits with `Could not load the Qt platform plugin "xcb"`; the `.deb`
   depends on all of them, so `apt install ./FX-JPEG-…deb` handles it.
 - The published build targets **Linux x64** (64-bit Intel/AMD). There is no ARM64
-  build; on ARM64, build the application and the two `jpegtran` binaries yourself with
+  build; on ARM64, build the application, `mozjpegtran` and the jpegli tools yourself with
   the steps above.
