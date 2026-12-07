@@ -225,16 +225,10 @@ def _unique_name(folder, name):
     return target
 
 
-def _unique_output(source):
-    folder = source.parent / OUTPUT_FOLDER
-    folder.mkdir(exist_ok=True)
-    return _unique_name(folder, source.name)
-
-
-def _claim_output(source):
-    """Reserve a free result name atomically; an existing result is never reused."""
+def _claim_name(folder, name):
+    """Create an empty file under a free name; parallel photos can never pick the same one."""
     for _ in range(1000):
-        target = _unique_output(source)
+        target = _unique_name(folder, name)
         try:
             with target.open('xb'):
                 pass
@@ -242,6 +236,12 @@ def _claim_output(source):
             continue
         return target
     raise RuntimeError('Nu am putut rezerva un nume pentru rezultat.')
+
+
+def _claim_output(source):
+    folder = source.parent / OUTPUT_FOLDER
+    folder.mkdir(exist_ok=True)
+    return _claim_name(folder, source.name)
 
 
 def _file_hash(path):
@@ -256,10 +256,10 @@ def _backup_original(source):
     """Copy the original aside before it is replaced, so the batch can be undone."""
     folder = source.parent / BACKUP_FOLDER
     folder.mkdir(exist_ok=True)
-    target = _unique_name(folder, source.name)
-    digest = _file_hash(source)
-    shutil.copy2(source, target)
+    target = _claim_name(folder, source.name)
     try:
+        digest = _file_hash(source)
+        shutil.copy2(source, target)
         if _file_hash(target) != digest:
             raise RuntimeError('Copia de siguranță nu este identică cu originalul.')
     except BaseException:
@@ -366,12 +366,7 @@ def process(source, options, progress=None, cancelled=None):
             target = source
         else:
             if options.copy_folder:
-                target = _unique_name(Path(options.copy_folder), source.name)
-                try:
-                    with target.open('xb'):
-                        pass
-                except FileExistsError:
-                    raise RuntimeError('Fișierul există deja în folderul destinație. Alege alt folder.') from None
+                target = _claim_name(Path(options.copy_folder), source.name)
                 try:
                     shutil.copy2(temp, target)
                 except Exception:

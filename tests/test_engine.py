@@ -4,6 +4,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 import pytest
 from PIL import Image, ImageCms, JpegImagePlugin
 from fxjpeg.engine import Options, process, discover, OUTPUT_FOLDER, jpegtran_path
@@ -460,3 +461,36 @@ def test_copy_mode_writes_no_backup(tmp_path):
     assert not result.error, result.error
     assert result.backup is None
     assert not (tmp_path / engine.BACKUP_FOLDER).exists()
+
+
+def test_parallel_backups_never_share_a_name(tmp_path):
+    from fxjpeg import engine
+    folder = tmp_path / 'b'
+    folder.mkdir()
+    (folder / 'a.jpg').write_bytes(b'old')
+    with ThreadPoolExecutor(8) as pool:
+        names = list(pool.map(lambda i: engine._claim_name(folder, 'a.jpg' if i % 2 else 'a (2).jpg'), range(40)))
+    assert len(set(names)) == 40 and (folder / 'a.jpg').read_bytes() == b'old'
+
+
+def test_backup_uses_a_claimed_name(tmp_path, monkeypatch):
+    from fxjpeg import engine
+    path = shrinking_photo(tmp_path)
+    claimed = []
+    real = engine._claim_name
+    monkeypatch.setattr(engine, '_claim_name', lambda folder, name: claimed.append(name) or real(folder, name))
+    result = process(path, Options(replace=True))
+    assert result.backup and claimed == ['peisaj.jpg']
+
+
+def test_same_names_into_one_folder_are_both_kept(tmp_path):
+    target = tmp_path / 'livrare'
+    target.mkdir()
+    outputs = []
+    for sub in ('x', 'y'):
+        (tmp_path / sub).mkdir()
+        path = shrinking_photo(tmp_path / sub)
+        result = process(path, Options(copy_folder=str(target)))
+        assert not result.error, result.error
+        outputs.append(result.output.name)
+    assert outputs == ['peisaj.jpg', 'peisaj (2).jpg']

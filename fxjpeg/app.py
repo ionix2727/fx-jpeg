@@ -1,5 +1,7 @@
+import os
 import platform
 import sys
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from math import cos, pi, sin
 from pathlib import Path
 from PySide6.QtCore import Qt, QThread, QTimer, Signal, QUrl, QSettings, QPointF, QRectF, QSize
@@ -252,6 +254,11 @@ class ElidedLabel(QLabel):
         self.setToolTip(self._full if shown != self._full else '')
 
 
+def worker_count():
+    """Photos processed at once: two cores stay free, and six already saturate a disk."""
+    return min(max((os.cpu_count() or 1) - 2, 1), 6)
+
+
 class Worker(QThread):
     item = Signal(int, object)
     progress = Signal(int, float, str)
@@ -261,17 +268,20 @@ class Worker(QThread):
         self.files, self.options = files, options
 
     def run(self):
-        for index, path in enumerate(self.files):
-            if self.isInterruptionRequested():
-                break
-            def report(fraction, label, index=index):
+        def work(index, path):
+            def report(fraction, label):
                 self.progress.emit(index, fraction, label)
-            try:
-                result = process(path, self.options, progress=report,
-                                 cancelled=self.isInterruptionRequested)
-            except Cancelled:
-                break  # stopped mid-photo: it has no result to show
-            self.item.emit(index, result)
+            # After a stop, queued photos end here at once: process() checks first.
+            return process(path, self.options, progress=report, cancelled=self.isInterruptionRequested)
+
+        with ThreadPoolExecutor(worker_count()) as pool:
+            jobs = {pool.submit(work, index, path): index for index, path in enumerate(self.files)}
+            for job in as_completed(jobs):
+                try:
+                    result = job.result()
+                except Cancelled:
+                    continue  # stopped mid-photo: it has no result to show
+                self.item.emit(jobs[job], result)
 
 
 class Scanner(QThread):
@@ -689,7 +699,9 @@ class UpdateDialog(QDialog):
 class Window(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.files, self.results, self.undoable = [], [], []
+        self.files, self.undoable = [], []
+        # By table row: photos finish in any order.
+        self.results, self.fractions = {}, {}
         self.worker = self.scanner = None
         self.busy = False
         self.update_check = None
@@ -1210,7 +1222,7 @@ class Window(QMainWindow):
             item = self.table.item(row, 3)
             if item is not None:
                 item.setText(status_text(self.results[row].status)
-                             if row < len(self.results) else t('pending'))
+                             if row in self.results else t('pending'))
         if not self.completion.isHidden():
             self.completion.setText(self.completion_text())
         self.apply_status()
@@ -1269,7 +1281,7 @@ class Window(QMainWindow):
         if self.isVisible():
             blend_titlebar(self, tokens['canvas'])
         # Rows already on screen keep the old theme's status color otherwise.
-        for row, result in enumerate(self.results):
+        for row, result in self.results.items():
             item = self.table.item(row, 3)
             if item is not None:
                 item.setForeground(QColor(PALETTE['danger'] if result.error else PALETTE['ok']))
@@ -1363,7 +1375,7 @@ class Window(QMainWindow):
             self.set_status('status_none')
 
     def refresh(self):
-        self.results = []
+        self.results, self.fractions = {}, {}
         self.completion.hide()
         self.reveal.hide()
         self.table.setRowCount(len(self.files))
@@ -1445,26 +1457,27 @@ class Window(QMainWindow):
         self.worker.finished.connect(self.on_complete)
         self.worker.start()
 
-    def on_progress(self, row, fraction, label):
-        value = int(1000 * (row + fraction) / max(1, len(self.files)))
+    def show_progress(self, row, fraction):
+        self.fractions[row] = fraction
+        value = int(1000 * sum(self.fractions.values()) / max(1, len(self.files)))
         self.progress.setValue(value)
         self.progress_detail.setText(t('progress', pct=value // 10,
                                        done=len(self.results), total=len(self.files)))
+
+    def on_progress(self, row, fraction, label):
+        self.show_progress(row, fraction)
         self._status = (None, {}, None)
         self.status.setText(f'{work_text(label)} · {self.files[row].name}')
 
     def on_result(self, row, result):
-        self.results.append(result)
+        self.results[row] = result
         self.table.item(row, 2).setText(size_text(result.after) if not result.error else '—')
         item = self.table.item(row, 3)
         item.setText(status_text(result.status))
         item.setForeground(QColor(PALETTE['danger'] if result.error else PALETTE['ok']))
         item.setToolTip(result.error or str(result.output))
-        value = int(1000 * len(self.results) / max(1, len(self.files)))
-        self.progress.setValue(value)
-        self.progress_detail.setText(t('progress', pct=value // 10,
-                                       done=len(self.results), total=len(self.files)))
-        saved = sum(r.before-r.after for r in self.results if not r.error)
+        self.show_progress(row, 1.0)
+        saved = sum(r.before-r.after for r in self.results.values() if not r.error)
         self.set_saved(savings_text(saved), True)
         self._status = (None, {}, None)
         self.status.setText(f'{len(self.results)} / {len(self.files)}  ·  {result.source.name}')
@@ -1476,7 +1489,7 @@ class Window(QMainWindow):
             self.set_status('status_stopping')
 
     def completion_text(self):
-        successful = [r for r in self.results if not r.error]
+        successful = [r for r in self.results.values() if not r.error]
         before = sum(r.before for r in successful)
         saved = sum(r.before - r.after for r in successful)
         percent = 100 * saved / before if before else 0
@@ -1488,16 +1501,16 @@ class Window(QMainWindow):
         self.set_busy(False)
         self.stop.hide()
         self.stop.setEnabled(True)
-        errors = sum(bool(r.error) for r in self.results)
+        errors = sum(bool(r.error) for r in self.results.values())
         stopped = len(self.results) < len(self.files)
-        self.set_saved(savings_text(sum(r.before - r.after for r in self.results if not r.error)), True)
+        self.set_saved(savings_text(sum(r.before - r.after for r in self.results.values() if not r.error)), True)
         self.completion.setText(self.completion_text())
         self.completion.show()
         self.set_status('status_stopped' if stopped else 'status_done',
                         extra=None if self.mode.value() == 0 else 'status_metadata',
                         done=len(self.results), errors=errors)
-        self.reveal.setVisible(any(r.output for r in self.results))
-        replaced = [r for r in self.results if r.backup]
+        self.reveal.setVisible(any(r.output for r in self.results.values()))
+        replaced = [r for _, r in sorted(self.results.items()) if r.backup]
         if replaced:
             self.undoable = replaced
             self.undo.setVisible(True)
@@ -1522,15 +1535,15 @@ class Window(QMainWindow):
         self.status.setText(message + '.')
 
     def open_results(self):
-        for result in self.results:
+        for _, result in sorted(self.results.items()):
             if result.output:
                 QDesktopServices.openUrl(QUrl.fromLocalFile(str(result.output.parent)))
                 break
 
     def open_item(self, item):
         row = item.row()
-        if row < len(self.results):
-            result = self.results[row]
+        result = self.results.get(row)
+        if result is not None:
             if result.error:
                 QMessageBox.warning(self, result.source.name, result.error)
             elif result.output:

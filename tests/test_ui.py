@@ -132,7 +132,7 @@ def test_close_during_batch_cancels_and_closes(tmp_path, monkeypatch):
     assert entered, 'the batch never started'
     assert window.close() is True
     assert not window.worker.isRunning()
-    assert window.results == []
+    assert window.results == {}
 
 
 def test_four_levels_with_visual_as_default():
@@ -398,3 +398,53 @@ def test_replace_batch_can_be_undone(tmp_path, monkeypatch):
     assert window.undo.isHidden()
     assert '1 originale readuse' in window.status.text()
     window.close()
+
+
+def test_results_arriving_out_of_order_stay_on_their_rows(tmp_path):
+    from fxjpeg.engine import Result
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    paths = [tmp_path / f'{i}.jpg' for i in range(3)]
+    window.scanned(paths)
+    window.on_result(2, Result(paths[2], None, 10, 10, 'Eroare', 'failed'))
+    assert window.results[2].error and 0 not in window.results
+    assert window.table.item(2, 3).text() == 'Eroare'
+    window.choose_language('en')
+    assert window.table.item(2, 3).text() == 'Error' and window.table.item(0, 3).text() != 'Error'
+    window.choose_language('ro')
+    window.close()
+
+
+def test_batch_processes_several_photos_at_once(tmp_path, monkeypatch):
+    import threading
+    import time as clock
+    import fxjpeg.app as app_module
+    from fxjpeg.engine import Result
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    paths = [tmp_path / f'{i}.jpg' for i in range(4)]
+    window.scanned(paths)
+    together = threading.Barrier(2, timeout=5)
+
+    def paired(path, options, progress=None, cancelled=None):
+        together.wait()  # only returns when a second photo is being processed too
+        return Result(path, path, 10, 5, 'Optimizat')
+
+    monkeypatch.setattr(app_module, 'process', paired)
+    monkeypatch.setattr(app_module, 'worker_count', lambda: 2)
+    window.start_processing()
+    deadline = clock.monotonic() + 15
+    while window.busy and clock.monotonic() < deadline:
+        app.processEvents()
+        clock.sleep(.01)
+    assert not window.busy
+    assert {row: result.source for row, result in window.results.items()} == dict(enumerate(paths))
+    assert window.progress.value() == window.progress.maximum()
+    window.close()
+
+
+@pytest.mark.parametrize('cores,expected', [(1, 1), (2, 1), (4, 2), (11, 6), (64, 6), (None, 1)])
+def test_worker_count_leaves_room_for_the_interface(monkeypatch, cores, expected):
+    import fxjpeg.app as app_module
+    monkeypatch.setattr(app_module.os, 'cpu_count', lambda: cores)
+    assert app_module.worker_count() == expected
