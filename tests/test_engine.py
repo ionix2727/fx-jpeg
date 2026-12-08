@@ -206,14 +206,16 @@ def test_cancel_aborts_in_flight_photo(photo, monkeypatch):
     import fxjpeg.engine as engine
     original = digest(photo)
     entered = []
+    stopped = threading.Event()
+
     def blocked(command, source, target, cancelled=None):
         entered.append(command)
+        # The stop arrives only once the encoder runs: a slow machine cannot beat it.
+        threading.Timer(0.2, stopped.set).start()
         while not cancelled():
             time.sleep(.01)
         raise engine.Cancelled('oprit')
     monkeypatch.setattr(engine, '_run_variant', blocked)
-    stopped = threading.Event()
-    threading.Timer(0.2, stopped.set).start()
     with pytest.raises(engine.Cancelled):
         process(photo, Options(), cancelled=stopped.is_set)
     assert entered, 'the encoder was running when the stop arrived'
