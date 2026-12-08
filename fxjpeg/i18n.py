@@ -182,6 +182,22 @@ STRINGS = {
         'es': 'Espacio ahorrado, aproximado',
         'it': 'Spazio risparmiato, circa',
     },
+    'help_error_log': {
+        'ro': 'Deschide jurnalul de erori',
+        'en': 'Open error log',
+        'de': 'Fehlerprotokoll öffnen',
+        'fr': 'Ouvrir le journal d’erreurs',
+        'es': 'Abrir el registro de errores',
+        'it': 'Apri il registro errori',
+    },
+    'state_replaced_before': {
+        'ro': 'Deja înlocuită',
+        'en': 'Already replaced',
+        'de': 'Bereits ersetzt',
+        'fr': 'Déjà remplacée',
+        'es': 'Ya reemplazada',
+        'it': 'Già sostituita',
+    },
     'mode_lossless': {
         'ro': 'Lossless',
         'en': 'Lossless',

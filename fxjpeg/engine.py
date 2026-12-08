@@ -3,7 +3,9 @@ from pathlib import Path
 from typing import Optional
 import os
 import hashlib
+import logging
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -15,6 +17,7 @@ OUTPUT_FOLDER = 'FX JPEG — Optimizate'
 # Replace mode keeps the original here until the batch is undone or deleted.
 BACKUP_FOLDER = 'FX JPEG — Originale'
 EXTENSIONS = {'.jpg', '.jpeg'}
+log = logging.getLogger('fxjpeg')
 # Old enough that a temp still owned by a live run is never removed.
 TEMP_MAX_AGE = 3600
 @dataclass(frozen=True)
@@ -91,6 +94,40 @@ def _image_signature(image):
     return image.mode, image.size, digest.digest(), markers, jfif
 
 
+def _unlock(path):
+    """A copy of a read-only or locked photo inherits the lock; our own files must stay writable."""
+    info = os.stat(path)
+    if sys.platform == 'darwin':  # Finder's "Locked"
+        locks = info.st_flags & (stat.UF_IMMUTABLE | stat.UF_APPEND)
+        if locks:
+            os.chflags(path, info.st_flags & ~locks)
+    os.chmod(path, stat.S_IMODE(info.st_mode) | stat.S_IWUSR)
+
+
+def _discard(path):
+    """Delete a temporary or backup file of ours; failing to must not replace the real result."""
+    try:
+        _unlock(path)
+        path.unlink()
+    except OSError:
+        pass
+
+
+def file_stamp(path):
+    """What tells whether a file is still the one that was written; None when it is gone."""
+    try:
+        info = path.stat()
+    except OSError:
+        return None
+    return info.st_size, info.st_mtime_ns, info.st_ino
+
+
+def _reason(error):
+    """The error as text, with what the engine itself said: str() of a failed run omits it."""
+    detail = getattr(error, 'stderr', None)
+    return f'{error}\n{detail[-500:]}' if detail else str(error)
+
+
 def _check(cancelled):
     if cancelled is not None and cancelled():
         raise Cancelled('Operațiunea a fost oprită.')
@@ -148,7 +185,7 @@ def _optimize_lossless(source, target, signature, report, cancelled=None):
                     shutil.copyfile(candidate, target)
                     best_size = length
             except (OSError, ValueError, subprocess.SubprocessError) as error:
-                failures.append(f'{label}: {error}')
+                failures.append(f'{label}: {_reason(error)}')
                 continue
             valid += 1
         if not valid:
@@ -161,7 +198,7 @@ def _remove_stale_temp(path):
     """Remove an abandoned temp; a live run may still own a recent one."""
     try:
         if time.time() - path.stat().st_mtime >= TEMP_MAX_AGE:
-            path.unlink(missing_ok=True)
+            _discard(path)
     except OSError:
         pass
 
@@ -244,7 +281,7 @@ def _backup_original(source):
         if _file_hash(target) != digest:
             raise RuntimeError('Copia de siguranță nu este identică cu originalul.')
     except BaseException:
-        target.unlink(missing_ok=True)
+        _discard(target)
         raise
     return target, digest
 
@@ -331,6 +368,7 @@ def process(source, options, progress=None, cancelled=None):
             shutil.copyfile(source, temp)
             after = before
         shutil.copystat(source, temp)
+        _unlock(temp)
         # Flush before publishing. Windows rejects fsync on a read-only handle,
         # so the file has to be opened for writing here.
         with temp.open('r+b') as durable:
@@ -344,7 +382,7 @@ def process(source, options, progress=None, cancelled=None):
             try:
                 os.replace(temp, source)
             except Exception:
-                backup.unlink(missing_ok=True)
+                _discard(backup)
                 raise
             target = source
         else:
@@ -376,7 +414,8 @@ def process(source, options, progress=None, cancelled=None):
     except Cancelled:
         raise
     except Exception as error:
-        return Result(source, None, before, before, 'Eroare', str(error))
+        log.error('%s: %s', source.name, _reason(error), exc_info=True)
+        return Result(source, None, before, before, 'Eroare', _reason(error))
     finally:
-        if temp is not None:
-            temp.unlink(missing_ok=True)
+        if temp is not None and temp.exists():
+            _discard(temp)

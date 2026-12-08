@@ -1,12 +1,14 @@
+import logging
 import os
 import platform
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from logging.handlers import RotatingFileHandler
 from math import ceil, cos, pi, sin
 from pathlib import Path
 from PySide6.QtCore import (Qt, QThread, QTimer, Signal, QUrl, QSettings, QPointF, QRectF, QSize,
-    QVariantAnimation)
+    QStandardPaths, QVariantAnimation)
 from PySide6.QtGui import (QAction, QColor, QDesktopServices, QFont, QFontMetricsF, QGuiApplication, QIcon,
     QKeySequence, QShortcut, QPainter, QPainterPath, QPalette, QPen, QPixmap, QPolygonF)
 from PySide6.QtWidgets import (QSlider, QApplication, QDialog, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -15,10 +17,33 @@ from PySide6.QtWidgets import (QSlider, QApplication, QDialog, QMainWindow, QWid
     QSizePolicy)
 from . import APP_NAME, APP_VERSION, COPYRIGHT, RELEASES_URL, REPO
 from . import selftest, updater
-from .engine import (Options, Cancelled, discover, process, lossless_variants, undo_batch, cjpegli_path,
-                     ssimulacra2_path)
+from .engine import (Options, Result, Cancelled, discover, process, lossless_variants, undo_batch, cjpegli_path,
+                     ssimulacra2_path, file_stamp)
 from .i18n import LANGUAGES, language, set_language, t
 from .macapp import blend_titlebar, set_app_name, set_bundle_info, set_dark_appearance
+
+
+log = logging.getLogger('fxjpeg')
+
+
+def error_log_path():
+    return Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)) / 'errors.log'
+
+
+def start_error_log(path):
+    """Errors stay in a small local file: a windowed app has nowhere else to say them."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handler = RotatingFileHandler(path, maxBytes=500_000, backupCount=1, encoding='utf-8', delay=True)
+    handler.setFormatter(logging.Formatter(f'%(asctime)s {APP_VERSION} %(message)s'))
+    log.addHandler(handler)
+    previous = sys.excepthook
+
+    def unhandled(kind, value, trace):
+        log.error('Unhandled error', exc_info=(kind, value, trace))
+        previous(kind, value, trace)
+
+    sys.excepthook = unhandled
+    return handler
 
 
 def number(value, digits):
@@ -67,6 +92,7 @@ RESULT_KEYS = {
     'Redimensionat': 'state_resized',
     'Copie identică': 'state_same',
     'Deja optimizat': 'state_already',
+    'Deja înlocuită': 'state_replaced_before',
     'Deja optimizat — încearcă Vizual': 'state_try_visual',
     'Eroare': 'state_error',
 }
@@ -93,6 +119,7 @@ ERROR_KEYS = (
     ('Legăturile simbolice', 'err_symlink'),
     ('[Errno 28]', 'err_disk_full'),
     ('[Errno 13]', 'err_permission'),
+    ('[Errno 1]', 'err_permission'),
     ('[WinError 5]', 'err_permission'),
     ('[Errno 2]', 'err_missing'),
 )
@@ -436,14 +463,18 @@ class Worker(QThread):
     item = Signal(int, object)
     progress = Signal(int, float, str)
 
-    def __init__(self, files, options):
+    def __init__(self, files, options, done=frozenset()):
         super().__init__()
-        self.files, self.options = files, options
+        # done: photos this session already replaced; compressing them again only loses quality.
+        self.files, self.options, self.done = files, options, done
 
     def run(self):
         def work(index, path):
             def report(fraction, label):
                 self.progress.emit(index, fraction, label)
+            if path in self.done:
+                size = path.stat().st_size
+                return Result(path, path, size, size, 'Deja înlocuită')
             # After a stop, queued photos end here at once: process() checks first.
             return process(path, self.options, progress=report, cancelled=self.isInterruptionRequested)
 
@@ -454,6 +485,9 @@ class Worker(QThread):
                     result = job.result()
                 except Cancelled:
                     continue  # stopped mid-photo: it has no result to show
+                except Exception as error:  # one photo must never cost the others their results
+                    log.error('%s: %s', self.files[jobs[job]].name, error, exc_info=error)
+                    result = Result(self.files[jobs[job]], None, 0, 0, 'Eroare', str(error))
                 self.item.emit(jobs[job], result)
 
 
@@ -866,6 +900,7 @@ class UpdateDialog(QDialog):
         self.cancel_button.setEnabled(False)
 
     def download_failed(self, error):
+        log.error('Update: %s', error)
         self.status.setText(t('update_failed', error=error))
         self.download_button.setEnabled(True)
         self.cancel_button.setEnabled(False)
@@ -1290,6 +1325,9 @@ class Window(QMainWindow):
         self.report_bug_action = QAction(t('help_report_bug'), self)
         self.report_bug_action.triggered.connect(self.report_bug)
         self.help_menu.addAction(self.report_bug_action)
+        self.error_log_action = QAction(t('help_error_log'), self)
+        self.error_log_action.triggered.connect(self.open_error_log)
+        self.help_menu.addAction(self.error_log_action)
 
     def build_file_menu(self):
         """Every command of the window, with its keyboard shortcut."""
@@ -1375,6 +1413,10 @@ class Window(QMainWindow):
         QMessageBox.warning(self, t('update_title'),
                             t('update_unreachable', error=error))
 
+    def open_error_log(self):
+        path = error_log_path()
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path if path.exists() else path.parent)))
+
     def report_bug(self):
         '''Open a pre-filled GitHub issue for a problem report.'''
         import urllib.parse
@@ -1396,6 +1438,9 @@ class Window(QMainWindow):
             '## Expected behavior',
             '',
             '## Actual behavior',
+            '',
+            '## Error log (optional)',
+            'Help menu > Open error log. This page is public: remove file names and folders before pasting.',
             '',
         ]
         body = urllib.parse.quote('\n'.join(body_lines))
@@ -1473,6 +1518,7 @@ class Window(QMainWindow):
         self.check_updates_action.setText(t('help_check_updates'))
         self.updates_action.setText(t('help_updates'))
         self.report_bug_action.setText(t('help_report_bug'))
+        self.error_log_action.setText(t('help_error_log'))
         self.brand.setText(APP_NAME)
         self.tagline.setText(t('tagline'))
         self.language_button.setToolTip(t('lang_tooltip'))
@@ -1769,9 +1815,11 @@ class Window(QMainWindow):
         if not ready:
             QMessageBox.warning(self, t('msg_engine_title'), t('msg_engine_body'))
             return
-        if options.replace:
+        done = {r.source for r in self.undoable if r.stamp == file_stamp(r.source)} if options.replace else set()
+        pending = sum(path not in done for path in self.files)
+        if options.replace and pending:
             answer = QMessageBox.question(self, t('msg_replace_title'),
-                                          t('msg_replace_body', count=len(self.files)),
+                                          t('msg_replace_body', count=pending),
                                           QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                                           QMessageBox.StandardButton.No)
             if answer != QMessageBox.StandardButton.Yes:
@@ -1783,7 +1831,7 @@ class Window(QMainWindow):
         self.stop.show()
         self.set_status('status_starting')
         self.started, self.eta, self.eta_at = time.monotonic(), '', 0.0
-        self.worker = Worker(list(self.files), options)
+        self.worker = Worker(list(self.files), options, done)
         self.worker.progress.connect(self.on_progress)
         self.worker.item.connect(self.on_result)
         self.worker.finished.connect(self.on_complete)
@@ -1861,7 +1909,9 @@ class Window(QMainWindow):
         self.reveal.setVisible(any(r.output for r in self.results.values()))
         replaced = [r for _, r in sorted(self.results.items()) if r.backup]
         if replaced:
-            self.undoable = replaced
+            # Earlier batches stay undoable: their photos were not touched again.
+            again = {r.source for r in replaced}
+            self.undoable = [r for r in self.undoable if r.source not in again] + replaced
             self.undo.setVisible(True)
         if not self.isActiveWindow():
             QApplication.alert(self)  # dock bounce or taskbar flash after a long batch
@@ -1876,6 +1926,8 @@ class Window(QMainWindow):
         if answer != QMessageBox.StandardButton.Yes:
             return
         restored, problems = undo_batch(self.undoable)
+        for problem in problems:
+            log.error('Undo: %s', problem)
         self.undoable = []
         self.undo.hide()
         self.refresh()
@@ -1921,6 +1973,7 @@ class Window(QMainWindow):
         self.self_check.start()
 
     def installation_broken(self, found):
+        log.error('Self-test failed: %s', '; '.join(found))
         QMessageBox.warning(self, t('msg_broken_title'), t('msg_broken_body', details='\n'.join(found)))
 
     def closeEvent(self, event):
@@ -1952,6 +2005,10 @@ def main():
     icon = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent)) / 'assets' / 'icon.png'
     if icon.exists():
         app.setWindowIcon(QIcon(str(icon)))
+    try:
+        start_error_log(error_log_path())
+    except OSError:
+        pass  # a log that cannot be written must not stop the app
     window = Window()
     window.show()
     QTimer.singleShot(0, window.check_installation_on_launch)

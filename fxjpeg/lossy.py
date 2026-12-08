@@ -13,6 +13,9 @@ import time
 
 from PIL import Image, ImageCms, ImageOps
 
+# Pillow refuses above twice this. Its default would reject panoramas and pixel-shift
+# photos (240 MP); this still stops absurd files.
+Image.MAX_IMAGE_PIXELS = 500_000_000
 # Leftovers of an interrupted run carry this prefix. Never import engine from here.
 TEMP_PREFIX = '.fxjpeg-'
 _PHOTOSHOP = b'Photoshop 3.0\0'

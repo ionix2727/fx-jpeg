@@ -202,7 +202,8 @@ def test_help_menu_opens_the_guide_and_names_the_version():
     window = Window()
     assert window.help_menu.title() == 'Ajutor'
     assert [action.text() for action in window.help_menu.actions()] == [
-        'Ghid de utilizare', 'Despre FX JPEG', 'Verifică actualizările', 'Pagina de versiuni', 'Raportă un bug']
+        'Ghid de utilizare', 'Despre FX JPEG', 'Verifică actualizările', 'Pagina de versiuni', 'Raportă un bug',
+        'Deschide jurnalul de erori']
     dialog = app_module.HelpDialog(window)
     texts = [label.text() for label in dialog.findChildren(app_module.QLabel)]
     assert 'Ghid de utilizare' in texts
@@ -769,3 +770,96 @@ def test_already_optimized_hint_names_the_current_level():
     window = Window()
     assert status_text('Deja optimizat — încearcă Vizual') == 'Deja optimizat — încearcă Echilibrat'
     window.close()
+
+
+def _noise_photo(path, size=(600, 400)):
+    from PIL import Image
+    Image.effect_noise(size, 30).convert('RGB').save(path, quality=98)
+    return path
+
+
+def _run_batch(app, window):
+    import time
+    window.start.click()
+    deadline = time.monotonic() + 60
+    while window.busy and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.02)
+    assert not window.busy
+
+
+def test_one_crashing_photo_does_not_lose_the_other_results(tmp_path, monkeypatch):
+    import fxjpeg.app as app_module
+    from fxjpeg.engine import Options, Result
+    QApplication.instance() or QApplication([])
+
+    def process(path, options, progress=None, cancelled=None):
+        if path.name == 'a.jpg':
+            raise PermissionError(1, 'Operation not permitted')
+        return Result(path, path, 10, 5, 'Optimizat')
+
+    monkeypatch.setattr(app_module, 'process', process)
+    worker = app_module.Worker([tmp_path / 'a.jpg', tmp_path / 'b.jpg'], Options(mode='visual'))
+    got = {}
+    worker.item.connect(lambda row, result: got.__setitem__(row, result))
+    worker.run()
+    assert sorted(got) == [0, 1] and got[0].error and not got[1].error
+
+
+def test_second_start_does_not_recompress_replaced_photos(tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(QMessageBox, 'question', lambda *a, **k: QMessageBox.StandardButton.Yes)
+    first = _noise_photo(tmp_path / 'a.jpg')
+    originals = {first: first.read_bytes()}
+    window = Window()
+    window.destination.setCurrentIndex(1)
+    window.scanned([first])
+    _run_batch(app, window)
+    once = first.read_bytes()
+    assert once != originals[first]
+
+    second = _noise_photo(tmp_path / 'b.jpg')
+    originals[second] = second.read_bytes()
+    window.scanned([second])
+    _run_batch(app, window)
+    assert first.read_bytes() == once
+    assert window.table.item(0, 3).text() == 'Deja înlocuită'
+    assert second.read_bytes() != originals[second]
+
+    window.undo_last_batch()  # both batches go back to the true originals
+    assert {path: path.read_bytes() for path in originals} == originals
+    window.close()
+
+
+def test_errors_are_written_to_a_local_log(tmp_path, monkeypatch):
+    import logging
+    import sys
+    import subprocess
+    import fxjpeg.app as app_module
+    from fxjpeg import engine
+    QApplication.instance() or QApplication([])
+
+    def fail(command, *args, **kwargs):
+        raise subprocess.CalledProcessError(1, command, stderr='motor stricat')
+
+    monkeypatch.setattr(engine, '_run_variant', fail)
+    path = tmp_path / 'logs' / 'errors.log'
+    hook = sys.excepthook
+    handler = app_module.start_error_log(path)
+    try:
+        window = Window()
+        photo = _noise_photo(tmp_path / 'a.jpg')
+        engine.process(photo, engine.Options(mode='visual'))
+        try:
+            raise ValueError('neprinsă')
+        except ValueError:
+            sys.excepthook(*sys.exc_info())
+        text = path.read_text(encoding='utf-8')
+        assert 'a.jpg: ' in text and 'motor stricat' in text and 'ValueError: neprinsă' in text
+        assert window.error_log_action.text() == 'Deschide jurnalul de erori'
+        window.close()
+    finally:
+        sys.excepthook = hook
+        logging.getLogger('fxjpeg').removeHandler(handler)
+        handler.close()

@@ -53,6 +53,8 @@ Measured on two sets of 20 exported photos (11 and 17 megapixels): Perfect saved
 
 If you keep originals, the copies occupy additional space. The total shown represents the reduction of the results compared to the originals, not the actual disk space freed.
 
+Photos replaced during the current session are not compressed a second time; use Undo first to try another level. If something fails, **Help → Open error log** shows a small local file with the details. It is never sent anywhere; it contains file and folder names, so check it before sharing.
+
 ### Development
 
 Requires Python 3.13, macOS 13+, Windows 10/11 x64 or Linux x64, native mozjpegtran from MozJPEG 4.1.5, and cjpegli and ssimulacra2 from jpegli. The bundled package includes all of them.
@@ -147,6 +149,8 @@ Cele trei trepte cu pierderi scriu JPEG baseline (secvențial) 4:2:0, formatul a
 Măsurat pe două seturi de câte 20 de fotografii exportate (11 și 17 megapixeli): Perfect a economisit 56–61%, Echilibrat 69–85%, Bun 76–89%. Sunt exemple, nu o promisiune pentru orice fotografie, și nicio treaptă n-a fost verificată pe orice televizor.
 
 Dacă păstrezi originalele, copiile ocupă spațiu suplimentar. Totalul afișat reprezintă reducerea dimensiunii rezultatelor față de originale, nu spațiul efectiv eliberat pe disc.
+
+Pozele înlocuite în sesiunea curentă nu sunt comprimate a doua oară; folosește întâi „Anulează” ca să încerci altă treaptă. Dacă ceva eșuează, **Ajutor → Deschide jurnalul de erori** arată un mic fișier local cu detaliile. Nu e trimis nicăieri; conține nume de fișiere și foldere, deci verifică-l înainte să-l dai cuiva.
 
 ### Dezvoltare
 

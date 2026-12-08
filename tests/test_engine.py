@@ -538,3 +538,81 @@ def test_cmyk_with_a_profile_keeps_exif_and_xmp(tmp_path, mode):
         assert image.getexif()[315] == 'Autor' and image.getexif()[33432] == '(c) Studio'
         assert image.getexif().get(274, 1) == 1
         assert b'<dc:rights>Studio</dc:rights>' in image.info['xmp']
+
+
+def _noise(path, size=(320, 240), mode='RGB'):
+    from PIL import Image
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.effect_noise(size, 30).convert(mode).save(path, quality=98)
+    return path
+
+
+def _leftovers(folder):
+    return [item.name for item in folder.rglob('.fxjpeg-*')]
+
+
+def test_read_only_original_is_processed(tmp_path):
+    import os
+    from fxjpeg.engine import Options, process
+    source = _noise(tmp_path / 'a.jpg')
+    original = source.read_bytes()
+    source.chmod(0o444)
+    result = process(source, Options(mode='visual'))
+    assert not result.error
+    assert os.access(result.output, os.W_OK) and result.after < result.before
+    assert source.read_bytes() == original and not _leftovers(tmp_path)
+
+
+def test_replacing_a_read_only_original_never_raises_or_leaves_files(tmp_path):
+    from fxjpeg.engine import BACKUP_FOLDER, Options, process
+    source = _noise(tmp_path / 'a.jpg')
+    original = source.read_bytes()
+    source.chmod(0o444)
+    result = process(source, Options(replace=True, mode='visual'))
+    assert not _leftovers(tmp_path)
+    if result.error:  # Windows refuses to rename over a read-only file
+        assert source.read_bytes() == original
+        assert not list((tmp_path / BACKUP_FOLDER).glob('*'))
+    else:
+        assert result.backup.read_bytes() == original
+
+
+@pytest.mark.skipif(not hasattr(__import__('os'), 'chflags'), reason='locked files are a macOS/BSD feature')
+@pytest.mark.parametrize('replace', [False, True])
+def test_locked_original_gives_a_result_not_a_crash(tmp_path, replace):
+    import os
+    import stat
+    from fxjpeg.engine import BACKUP_FOLDER, Options, process
+    source = _noise(tmp_path / 'a.jpg')
+    original = source.read_bytes()
+    os.chflags(source, stat.UF_IMMUTABLE)
+    try:
+        result = process(source, Options(replace=replace, mode='visual'))
+        assert source.read_bytes() == original and not _leftovers(tmp_path)
+        if replace:  # a locked photo must not be replaced
+            assert result.error and not list((tmp_path / BACKUP_FOLDER).glob('*'))
+        else:
+            assert not result.error and result.output.stat().st_flags & stat.UF_IMMUTABLE == 0
+    finally:
+        os.chflags(source, 0)
+
+
+def test_photos_above_pillows_default_limit_are_processed(tmp_path):
+    from PIL import Image
+    from fxjpeg.engine import Options, process
+    source = tmp_path / 'pano.jpg'
+    Image.new('L', (15000, 12000), 128).save(source, quality=98)  # 180 MP
+    result = process(source, Options(mode='visual'))
+    assert not result.error
+
+
+def test_engine_failure_keeps_the_reason(tmp_path, monkeypatch):
+    import subprocess
+    from fxjpeg import engine
+
+    def fail(command, *args, **kwargs):
+        raise subprocess.CalledProcessError(1, command, stderr='Failed to decode input image')
+
+    monkeypatch.setattr(engine, '_run_variant', fail)
+    result = engine.process(_noise(tmp_path / 'a.jpg'), engine.Options(mode='visual'))
+    assert 'Failed to decode input image' in result.error
