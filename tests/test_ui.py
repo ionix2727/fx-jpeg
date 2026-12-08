@@ -134,13 +134,15 @@ def test_four_levels_with_visual_as_default():
     assert window.mode.maximum() == 3 and window.mode.value() == 2
     assert window.resize_check.isEnabled()
     window.mode.setValue(1)
-    assert window.mode.text() == 'Imperceptibil' and window.resize_check.isEnabled()
+    assert window.mode.text() == 'Perfect' and window.resize_check.isEnabled()
+    assert window.mode.accessibleDescription() == 'Perfect, ~60%'
     window.mode.setValue(3)
-    assert window.mode.text() == 'Fișier mic'
+    assert window.mode.text() == 'Bun'
+    window.mode.setValue(2)
+    assert window.mode.text() == 'Echilibrat'
     window.mode.setValue(0)
-    assert window.mode.text() == 'Fără pierderi' and not window.resize_check.isEnabled()
-    assert [button.text() for button in window.mode.buttons] == ['Fără pierderi', 'Imperceptibil', 'Vizual', 'Fișier mic']
-    assert [button.isChecked() for button in window.mode.buttons] == [True, False, False, False]
+    assert window.mode.text() == 'Lossless' and not window.resize_check.isEnabled()
+    assert 'Calitate de original' in window.explanation.text()
     assert 'televizoare' in window.explanation.text()
     window.close()
 
@@ -302,16 +304,16 @@ def test_globe_button_switches_language():
     window.choose_language('en')
     assert window.tagline.text() == 'More images. Less space!'
     assert window.add.text() == '+  Add photos'
-    assert window.mode.text() == 'Visual'
+    assert window.mode.text() == 'Balanced'
     window.mode.setValue(3)
-    assert window.mode.text() == 'Small file'
+    assert window.mode.text() == 'Good'
     window.mode.setValue(0)
     assert window.mode.text() == 'Lossless'
     assert window.table.horizontalHeaderItem(3).text() == 'STATUS'
     assert window.clear.text() == 'Clear list'
     window.choose_language('ro')
     assert window.tagline.text() == 'Imagini mai multe. Spațiu mai puțin!'
-    assert window.mode.text() == 'Fără pierderi'
+    assert window.mode.text() == 'Lossless'
     window.close()
 
 
@@ -726,4 +728,44 @@ def test_first_window_leaves_room_for_the_frame_and_taskbar(monkeypatch):
     assert window.height() <= 728 - 80 and window.width() <= 1366 - 40
     assert window.pos().x() >= 0 and window.pos().y() >= 0
     assert window.pos().y() + window.height() <= 728 - 40
+    window.close()
+
+
+def test_level_slider_answers_mouse_and_keys_but_not_the_wheel():
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent, QWheelEvent
+    from PySide6.QtTest import QTest
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    window.show()
+    mode = window.mode
+
+    def circle(index):
+        return QPoint(int(mode.width() * (index + .5) / 4), 23)
+
+    QTest.mouseClick(mode, Qt.MouseButton.LeftButton, pos=circle(3))
+    assert mode.value() == 3
+    QTest.mouseClick(mode, Qt.MouseButton.LeftButton, pos=circle(0))
+    assert mode.value() == 0
+    QTest.keyClick(mode, Qt.Key.Key_Right)
+    assert mode.value() == 1
+    QTest.keyClick(mode, Qt.Key.Key_Left)
+    assert mode.value() == 0
+    drag = QMouseEvent(QEvent.Type.MouseMove, QPointF(circle(2)), QPointF(circle(2)),
+                       Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+    QApplication.sendEvent(mode, drag)
+    assert mode.value() == 2
+    wheel = QWheelEvent(QPointF(circle(2)), QPointF(circle(2)), QPoint(), QPoint(0, 120),
+                        Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
+                        Qt.ScrollPhase.NoScrollPhase, False)
+    QApplication.sendEvent(mode, wheel)
+    assert mode.value() == 2
+    window.close()
+
+
+def test_already_optimized_hint_names_the_current_level():
+    from fxjpeg.app import status_text
+    QApplication.instance() or QApplication([])
+    window = Window()
+    assert status_text('Deja optimizat — încearcă Vizual') == 'Deja optimizat — încearcă Echilibrat'
     window.close()

@@ -1,7 +1,7 @@
 """FX JPEG — local JPEG optimization."""
 
 APP_NAME = 'FX JPEG'
-APP_VERSION = '1.3.1'
+APP_VERSION = '1.3.2'
 COPYRIGHT = '© 2026 FxStudio.ro Team'
 
 # Where releases and installers live. The updater reads the same constants.

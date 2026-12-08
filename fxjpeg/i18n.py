@@ -174,53 +174,61 @@ STRINGS = {
         'ro': 'COMPRESIE', 'en': 'COMPRESSION', 'de': 'KOMPRESSION',
         'fr': 'COMPRESSION', 'es': 'COMPRESIÓN', 'it': 'COMPRESSIONE',
     },
+    'savings_caption': {
+        'ro': 'Spațiu economisit, aproximativ',
+        'en': 'Approximate space saved',
+        'de': 'Ungefähr gesparter Speicher',
+        'fr': 'Espace économisé, environ',
+        'es': 'Espacio ahorrado, aproximado',
+        'it': 'Spazio risparmiato, circa',
+    },
     'mode_lossless': {
-        'ro': 'Fără pierderi',
+        'ro': 'Lossless',
         'en': 'Lossless',
-        'de': 'Verlustfrei',
-        'fr': 'Sans perte',
-        'es': 'Sin pérdida',
-        'it': 'Senza perdita',
+        'de': 'Lossless',
+        'fr': 'Lossless',
+        'es': 'Lossless',
+        'it': 'Lossless',
     },
     'mode_imperceptible': {
-        'ro': 'Imperceptibil',
-        'en': 'Imperceptible',
-        'de': 'Unsichtbar',
-        'fr': 'Imperceptible',
-        'es': 'Imperceptible',
-        'it': 'Impercettibile',
+        'ro': 'Perfect',
+        'en': 'Perfect',
+        'de': 'Perfekt',
+        'fr': 'Parfait',
+        'es': 'Perfecto',
+        'it': 'Perfetto',
     },
     'mode_visual': {
-        'ro': 'Vizual',
-        'en': 'Visual',
-        'de': 'Visuell',
-        'fr': 'Visuel',
-        'es': 'Visual',
-        'it': 'Visivo',
+        'ro': 'Echilibrat',
+        'en': 'Balanced',
+        'de': 'Ausgewogen',
+        'fr': 'Équilibré',
+        'es': 'Equilibrado',
+        'it': 'Bilanciato',
     },
     'mode_compact': {
-        'ro': 'Fișier mic',
-        'en': 'Small file',
-        'de': 'Kleine Datei',
-        'fr': 'Fichier léger',
-        'es': 'Archivo pequeño',
-        'it': 'File piccolo',
+        'ro': 'Bun',
+        'en': 'Good',
+        'de': 'Gut',
+        'fr': 'Bon',
+        'es': 'Bueno',
+        'it': 'Buono',
     },
     'why_lossless': {
-        'ro': 'Pixeli identici.\nUnele televizoare nu deschid pozele mari.',
-        'en': 'Identical pixels.\nSome TVs cannot open large results.',
-        'de': 'Identische Pixel.\nManche Fernseher öffnen große Bilder nicht.',
-        'fr': 'Pixels identiques.\nCertains téléviseurs n’ouvrent pas les grandes.',
-        'es': 'Píxeles idénticos.\nAlgunos televisores no abren las grandes.',
-        'it': 'Pixel identici.\nAlcuni televisori non aprono le grandi.',
+        'ro': 'Calitate de original.\nUnele televizoare nu deschid pozele mari.',
+        'en': 'Original quality.\nSome TVs cannot open large results.',
+        'de': 'Originalqualität.\nManche Fernseher öffnen große Bilder nicht.',
+        'fr': 'Qualité d’origine.\nCertains téléviseurs n’ouvrent pas les grandes.',
+        'es': 'Calidad original.\nAlgunos televisores no abren las grandes.',
+        'it': 'Qualità originale.\nAlcuni televisori non aprono le grandi.',
     },
     'why_imperceptible': {
-        'ro': 'Diferențe practic invizibile.\nMai lent: măsoară fiecare fotografie.',
-        'en': 'Practically invisible differences.\nSlower: measures every photo.',
-        'de': 'Praktisch unsichtbare Unterschiede.\nLangsamer: misst jedes Foto.',
-        'fr': 'Différences quasi invisibles.\nPlus lent : mesure chaque photo.',
-        'es': 'Diferencias casi invisibles.\nMás lento: mide cada foto.',
-        'it': 'Differenze quasi invisibili.\nPiù lento: misura ogni foto.',
+        'ro': 'Arată ca originalul.\nMai lent: măsoară fiecare fotografie.',
+        'en': 'Looks like the original.\nSlower: measures every photo.',
+        'de': 'Sieht aus wie das Original.\nLangsamer: misst jedes Foto.',
+        'fr': 'Identique à l’œil.\nPlus lent : mesure chaque photo.',
+        'es': 'Se ve como el original.\nMás lento: mide cada foto.',
+        'it': 'Sembra l’originale.\nPiù lento: misura ogni foto.',
     },
     'why_visual': {
         'ro': 'Fișiere mult mai mici, rapid.\nPot apărea diferențe fine.',
@@ -585,12 +593,12 @@ STRINGS = {
         'fr': 'Version {version}', 'es': 'Versión {version}', 'it': 'Versione {version}',
     },
     'about_description': {
-        'ro': 'Micșorează fișiere JPEG pe calculatorul tău, în patru trepte: de la fără pierderi la fișier mic. Fără cont, fără upload.',
-        'en': 'Shrinks JPEG files on your computer in four levels, from lossless to small file. No account, no upload.',
-        'de': 'Verkleinert JPEG-Dateien auf deinem Computer in vier Stufen, von verlustfrei bis kleine Datei. Kein Konto, kein Upload.',
-        'fr': 'Réduit les fichiers JPEG sur votre ordinateur en quatre niveaux, de sans perte à fichier léger. Sans compte, sans envoi.',
-        'es': 'Reduce archivos JPEG en tu equipo en cuatro niveles, de sin pérdida a archivo pequeño. Sin cuenta, sin subidas.',
-        'it': 'Riduce i file JPEG sul tuo computer in quattro livelli, da senza perdita a file piccolo. Nessun account, nessun upload.',
+        'ro': 'Micșorează fișiere JPEG pe calculatorul tău, în patru trepte: de la Lossless la Bun. Fără cont, fără upload.',
+        'en': 'Shrinks JPEG files on your computer in four levels, from Lossless to Good. No account, no upload.',
+        'de': 'Verkleinert JPEG-Dateien auf deinem Computer in vier Stufen, von Lossless bis Gut. Kein Konto, kein Upload.',
+        'fr': 'Réduit les fichiers JPEG sur votre ordinateur en quatre niveaux, de Lossless à Bon. Sans compte, sans envoi.',
+        'es': 'Reduce archivos JPEG en tu equipo en cuatro niveles, de Lossless a Bueno. Sin cuenta, sin subidas.',
+        'it': 'Riduce i file JPEG sul tuo computer in quattro livelli, da Lossless a Buono. Nessun account, nessun upload.',
     },
     'about_close': {
         'ro': 'Închide', 'en': 'Close', 'de': 'Schließen',
@@ -670,12 +678,12 @@ STRINGS = {
         'fr': 'Déjà optimisé', 'es': 'Ya optimizado', 'it': 'Già ottimizzato',
     },
     'state_try_visual': {
-        'ro': 'Deja optimizat — încearcă Vizual',
-        'en': 'Already optimized — try Visual',
-        'de': 'Bereits optimiert — probiere Visuell',
-        'fr': 'Déjà optimisé — essayez Visuel',
-        'es': 'Ya optimizado — prueba Visual',
-        'it': 'Già ottimizzato — prova Visivo',
+        'ro': 'Deja optimizat — încearcă Echilibrat',
+        'en': 'Already optimized — try Balanced',
+        'de': 'Bereits optimiert — probiere Ausgewogen',
+        'fr': 'Déjà optimisé — essayez Équilibré',
+        'es': 'Ya optimizado — prueba Equilibrado',
+        'it': 'Già ottimizzato — prova Bilanciato',
     },
     'err_not_jpeg': {
         'ro': 'Nu este un JPEG valid',
@@ -795,32 +803,32 @@ STRINGS = {
     },
     'help_steps': {
         'ro': ('1. Adaugă fotografii sau un folder întreg.\n'
-               '2. Alege compresia: fără pierderi, imperceptibil, vizual sau fișier mic.\n'
+               '2. Alege compresia: Lossless, Perfect, Echilibrat sau Bun.\n'
                '3. Spune unde se salvează rezultatele.\n'
                '4. Opțional, redimensionează la o latură maximă.\n'
                '5. Apasă Optimizează. Poți opri sau anula oricând.'),
         'en': ('1. Add photos or a whole folder.\n'
-               '2. Pick the compression: lossless, imperceptible, visual or small file.\n'
+               '2. Pick the compression: Lossless, Perfect, Balanced or Good.\n'
                '3. Choose where the results are saved.\n'
                '4. Optionally resize to a maximum edge.\n'
                '5. Press Optimise. You can stop or undo at any time.'),
         'de': ('1. Fotos oder einen ganzen Ordner hinzufügen.\n'
-               '2. Kompression wählen: verlustfrei, unsichtbar, visuell oder kleine Datei.\n'
+               '2. Kompression wählen: Lossless, Perfekt, Ausgewogen oder Gut.\n'
                '3. Festlegen, wo die Ergebnisse gespeichert werden.\n'
                '4. Optional auf eine maximale Kantenlänge skalieren.\n'
                '5. Auf Optimieren drücken. Jederzeit anhalten oder rückgängig machen.'),
         'fr': ('1. Ajoutez des photos ou un dossier entier.\n'
-               '2. Choisissez la compression : sans perte, imperceptible, visuelle ou fichier léger.\n'
+               '2. Choisissez la compression : Lossless, Parfait, Équilibré ou Bon.\n'
                '3. Indiquez où enregistrer les résultats.\n'
                '4. Facultatif : redimensionnez à un bord maximal.\n'
                '5. Lancez Optimiser. Vous pouvez arrêter ou annuler à tout moment.'),
         'es': ('1. Añade fotos o una carpeta completa.\n'
-               '2. Elige la compresión: sin pérdida, imperceptible, visual o archivo pequeño.\n'
+               '2. Elige la compresión: Lossless, Perfecto, Equilibrado o Bueno.\n'
                '3. Indica dónde se guardan los resultados.\n'
                '4. Opcional: redimensiona a un lado máximo.\n'
                '5. Pulsa Optimizar. Puedes detener o deshacer en cualquier momento.'),
         'it': ('1. Aggiungi foto o un’intera cartella.\n'
-               '2. Scegli la compressione: senza perdita, impercettibile, visiva o file piccolo.\n'
+               '2. Scegli la compressione: Lossless, Perfetto, Bilanciato o Buono.\n'
                '3. Indica dove salvare i risultati.\n'
                '4. Facoltativo: ridimensiona a un lato massimo.\n'
                '5. Premi Ottimizza. Puoi fermarti o annullare in qualsiasi momento.'),

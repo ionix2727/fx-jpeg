@@ -5,12 +5,12 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from math import ceil, cos, pi, sin
 from pathlib import Path
-from PySide6.QtCore import Qt, QThread, QTimer, Signal, QUrl, QSettings, QPointF, QRectF, QSize
-from PySide6.QtGui import (QAction, QColor, QDesktopServices, QFont, QGuiApplication, QIcon,
+from PySide6.QtCore import (Qt, QThread, QTimer, Signal, QUrl, QSettings, QPointF, QRectF, QSize,
+    QVariantAnimation)
+from PySide6.QtGui import (QAction, QColor, QDesktopServices, QFont, QFontMetricsF, QGuiApplication, QIcon,
     QKeySequence, QShortcut, QPainter, QPainterPath, QPalette, QPen, QPixmap, QPolygonF)
-from PySide6.QtWidgets import (QApplication, QDialog, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-    QLabel, QPushButton, QToolButton, QFileDialog, QComboBox, QCheckBox, QSpinBox, QScrollArea, QButtonGroup, QGridLayout,
-    QTableWidget,
+from PySide6.QtWidgets import (QSlider, QApplication, QDialog, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
+    QLabel, QPushButton, QToolButton, QFileDialog, QComboBox, QCheckBox, QSpinBox, QScrollArea, QTableWidget,
     QTableWidgetItem, QHeaderView, QProgressBar, QMenu, QMessageBox, QFrame, QAbstractItemView,
     QSizePolicy)
 from . import APP_NAME, APP_VERSION, COPYRIGHT, RELEASES_URL, REPO
@@ -196,6 +196,8 @@ THEME_KEYS = ('theme_auto', 'theme_light', 'theme_dark')
 MODE_KEYS = ('mode_lossless', 'mode_imperceptible', 'mode_visual', 'mode_compact')
 WHY_KEYS = ('why_lossless', 'why_imperceptible', 'why_visual', 'why_compact')
 MODES = ('lossless', 'imperceptible', 'visual', 'compact')
+# Space saved per level, rounded from the two measured sets of 20 photos (README).
+SAVINGS = ('<5%', '~60%', '~75%', '~80%')
 
 
 def theme_icon(kind, color, size=18):
@@ -306,47 +308,118 @@ class ElidedLabel(QLabel):
         self.setToolTip(self._full if shown != self._full else '')
 
 
-class ModeSelector(QWidget):
-    """The four levels, all visible, in a 2×2 grid; exactly one is checked."""
-    valueChanged = Signal(int)
+class ModeSelector(QSlider):
+    """The four levels as stops of a discrete slider: click, drag or use the arrow keys."""
 
     def __init__(self, keys):
-        super().__init__()
+        super().__init__(Qt.Orientation.Horizontal)
         self.keys = keys
-        self.group = QButtonGroup(self)
-        self.group.setExclusive(True)
-        grid = QGridLayout(self)
-        grid.setContentsMargins(0, 0, 0, 0)
-        grid.setSpacing(6)
-        self.buttons = []
-        for index, key in enumerate(keys):
-            button = QPushButton(t(key))
-            button.setObjectName('mode')
-            button.setCheckable(True)
-            self.group.addButton(button, index)
-            grid.addWidget(button, index // 2, index % 2)
-            self.buttons.append(button)
-        self.group.idToggled.connect(self._toggled)
+        self.setRange(0, len(keys) - 1)
+        self.setPageStep(1)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFixedHeight(96)
+        self._knob = 0.0
+        self._slide = QVariantAnimation(self)
+        self._slide.setDuration(150)
+        self._slide.valueChanged.connect(self._place)
+        self.valueChanged.connect(self._chosen)
 
-    def _toggled(self, index, checked):
-        if checked:
-            self.valueChanged.emit(index)
+    def _place(self, position):
+        self._knob = float(position)
+        self.update()
 
-    def value(self):
-        return self.group.checkedId()
+    def _chosen(self, index):
+        self._slide.stop()
+        if self.isVisible():
+            self._slide.setStartValue(self._knob)
+            self._slide.setEndValue(float(index))
+            self._slide.start()
+        else:
+            self._place(index)
+        self._describe()
 
-    def setValue(self, index):
-        self.buttons[index].setChecked(True)
-
-    def maximum(self):
-        return len(self.keys) - 1
+    def _describe(self):
+        self.setAccessibleDescription(f'{self.text()}, {SAVINGS[self.value()]}')
 
     def text(self):
-        return self.buttons[self.value()].text()
+        return t(self.keys[self.value()])
 
     def retranslate(self):
-        for key, button in zip(self.keys, self.buttons, strict=True):
-            button.setText(t(key))
+        self._describe()
+        self.update()
+
+    def _pick(self, event):
+        step = self.width() / len(self.keys)
+        self.setValue(int(event.position().x() // step))  # setValue clamps to the range
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.setFocus(Qt.FocusReason.MouseFocusReason)
+            self._pick(event)
+
+    def mouseMoveEvent(self, event):
+        if event.buttons() & Qt.MouseButton.LeftButton:
+            self._pick(event)
+
+    def wheelEvent(self, event):
+        event.ignore()  # scrolling the settings panel must not change the level
+
+    def _label(self, painter, rect, text, size, color, bold=False):
+        font = QFont(self.font())
+        font.setBold(bold)
+        font.setPixelSize(size)
+        # Fallback fonts differ per system; shrink rather than run into the neighbour.
+        while size > 8 and QFontMetricsF(font).horizontalAdvance(text) > rect.width():
+            size -= 1
+            font.setPixelSize(size)
+        painter.setFont(font)
+        painter.setPen(QColor(color))
+        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, text)
+
+    def paintEvent(self, event):
+        enabled, chosen = self.isEnabled(), self.value()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        step = self.width() / len(self.keys)
+        centers = [QPointF(step * (i + .5), 23) for i in range(len(self.keys))]
+        track = QPainterPath()
+        for a, b in zip(centers, centers[1:], strict=False):
+            neck, middle = QPainterPath(), (a.x() + b.x()) / 2
+            neck.moveTo(a.x() + 12.7, 10.3)
+            neck.quadTo(middle, 23, b.x() - 12.7, 10.3)
+            neck.lineTo(b.x() - 12.7, 35.7)
+            neck.quadTo(middle, 23, a.x() + 12.7, 35.7)
+            track = track.united(neck)
+        for center in centers:
+            circle = QPainterPath()
+            circle.addEllipse(center, 18, 18)
+            track = track.united(circle)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(PALETTE['track']))
+        painter.drawPath(track)
+        for i, center in enumerate(centers):
+            self._label(painter, QRectF(center.x() - 18, 5, 36, 36), str(i + 1), 15, PALETTE['muted'], True)
+
+        knob = QPointF(step * (self._knob + .5), 23)
+        fill = QColor(PALETTE['primary' if enabled else 'primary_off'])
+        halo = QColor(fill)
+        halo.setAlpha(60)
+        painter.setPen(QPen(QColor(PALETTE['primary']), 1.5) if self.hasFocus() else Qt.PenStyle.NoPen)
+        painter.setBrush(halo)
+        painter.drawEllipse(knob, 22, 22)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(fill)
+        painter.drawEllipse(knob, 18, 18)
+        self._label(painter, QRectF(knob.x() - 18, 5, 36, 36), str(round(self._knob) + 1), 15,
+                    '#FFFFFF' if enabled else PALETTE['primary_off_text'], True)
+
+        for i, key in enumerate(self.keys):
+            here = i == chosen
+            ink = PALETTE['ink' if here and enabled else 'muted']
+            self._label(painter, QRectF(step * i + 1, 47, step - 2, 15), t(key), 11, ink, here)
+            self._label(painter, QRectF(step * i + 1, 62, step - 2, 14), SAVINGS[i], 11, PALETTE['muted'])
+        self._label(painter, QRectF(0, 80, self.width(), 14), t('savings_caption'), 10, PALETTE['muted'])
 
 
 def settings_store():
@@ -497,10 +570,6 @@ QPushButton#primary {{ background: {primary}; border: 1px solid {primary}; color
 QPushButton#primary:hover {{ background: {primary_hover}; border-color: {primary_hover}; }}
 QPushButton#primary:focus {{ border: 1px solid {primary}; }}
 QPushButton#primary:disabled {{ background: {primary_off}; border-color: {primary_off}; color: {primary_off_text}; }}
-QPushButton#mode {{ padding: 7px 4px; font-size: 12px; }}
-QPushButton#mode:checked {{ background: {primary}; border-color: {primary}; color: #FFFFFF; }}
-QPushButton#mode:focus {{ border: 2px solid {primary}; }}
-QPushButton#mode:checked:disabled {{ background: {primary_off}; border-color: {primary_off}; color: {primary_off_text}; }}
 QPushButton#quiet {{ background: transparent; border: none; color: {muted}; padding: 7px 10px; }}
 QPushButton#quiet:hover {{ color: {primary}; background: {primary_soft}; }}
 QPushButton#quiet:focus {{ border: 1px solid {primary}; }}

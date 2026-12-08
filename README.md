@@ -43,13 +43,13 @@ python scripts/build.py
 Four levels, left to right on the slider. Every result is a `.jpg`, and it is never larger than the original unless you ask for resizing.
 
 - **Lossless**: MozJPEG rewrites the file without touching the pixels; the result is verified by SHA-256 of the pixels, colour mode, dimensions and metadata. The gain is small (often a few percent, nothing for files already optimized). The output is progressive, and **some TVs cannot open large progressive files**.
-- **Imperceptible**: each photo is encoded with jpegli and measured with SSIMULACRA2, and the smallest result that still scores 85 or more is kept. On the metric's own scale, 85 means indistinguishable from the original when flipping between them at 100%. It is the slowest level and needs up to a few gigabytes of memory; the number of photos measured at once follows the installed RAM. A photo too large to measure on the computer is encoded at a conservative fixed setting instead.
-- **Visual** (default): jpegli at distance 1.5, one pass.
-- **Small file**: jpegli at distance 2.5, one pass. Differences show when zoomed in.
+- **Perfect**: each photo is encoded with jpegli and measured with SSIMULACRA2, and the smallest result that still scores 85 or more is kept. On the metric's own scale, 85 means indistinguishable from the original when flipping between them at 100%. It is the slowest level and needs up to a few gigabytes of memory; the number of photos measured at once follows the installed RAM. A photo too large to measure on the computer is encoded at a conservative fixed setting instead.
+- **Balanced** (default): jpegli at distance 1.5, one pass.
+- **Good**: jpegli at distance 2.5, one pass. Differences show when zoomed in.
 
 The three lossy levels write baseline (sequential) 4:2:0 JPEG, which TVs and older viewers expect. They apply the EXIF orientation, convert CMYK to sRGB, and write back EXIF, the ICC profile, XMP and the IPTC block (credits, captions). Other metadata, including embedded thumbnails and comments, is dropped. Resizing preserves proportions and never enlarges. Several photos are processed at once.
 
-Measured on two sets of 20 exported photos (11 and 17 megapixels): Imperceptible saved 56–61%, Visual 69–85%, Small file 76–89%. These are examples, not a promise for every photo, and no level has been verified on every television.
+Measured on two sets of 20 exported photos (11 and 17 megapixels): Perfect saved 56–61%, Balanced 69–85%, Good 76–89%. These are examples, not a promise for every photo, and no level has been verified on every television.
 
 If you keep originals, the copies occupy additional space. The total shown represents the reduction of the results compared to the originals, not the actual disk space freed.
 
@@ -137,14 +137,14 @@ python scripts/build.py
 
 Patru trepte, de la stânga la dreapta pe cursor. Fiecare rezultat este un `.jpg` și nu e niciodată mai mare decât originalul, în afară de cazul în care ceri redimensionare.
 
-- **Fără pierderi**: MozJPEG rescrie fișierul fără să atingă pixelii; rezultatul e verificat prin SHA-256 al pixelilor, modul de culoare, dimensiuni și metadate. Câștigul e mic (de obicei câteva procente, nimic la fișierele deja optimizate). Ieșirea este progresivă, iar **unele televizoare nu deschid fișiere progresive mari**.
-- **Imperceptibil**: fiecare fotografie e codată cu jpegli și măsurată cu SSIMULACRA2, iar cel mai mic rezultat cu scor de cel puțin 85 e păstrat. Pe scara metricii, 85 înseamnă că nu deosebești rezultatul de original nici comutând între ele la 100%. E treapta cea mai lentă și cere până la câțiva gigaocteți de memorie; numărul fotografiilor măsurate simultan depinde de RAM. O fotografie prea mare pentru a fi măsurată pe calculator se codează la o setare fixă, prudentă.
-- **Vizual** (implicit): jpegli la distanța 1.5, o singură codare.
-- **Fișier mic**: jpegli la distanța 2.5, o singură codare. Diferențele se văd la mărire.
+- **Lossless**: MozJPEG rescrie fișierul fără să atingă pixelii; rezultatul e verificat prin SHA-256 al pixelilor, modul de culoare, dimensiuni și metadate. Câștigul e mic (de obicei câteva procente, nimic la fișierele deja optimizate). Ieșirea este progresivă, iar **unele televizoare nu deschid fișiere progresive mari**.
+- **Perfect**: fiecare fotografie e codată cu jpegli și măsurată cu SSIMULACRA2, iar cel mai mic rezultat cu scor de cel puțin 85 e păstrat. Pe scara metricii, 85 înseamnă că nu deosebești rezultatul de original nici comutând între ele la 100%. E treapta cea mai lentă și cere până la câțiva gigaocteți de memorie; numărul fotografiilor măsurate simultan depinde de RAM. O fotografie prea mare pentru a fi măsurată pe calculator se codează la o setare fixă, prudentă.
+- **Echilibrat** (implicit): jpegli la distanța 1.5, o singură codare.
+- **Bun**: jpegli la distanța 2.5, o singură codare. Diferențele se văd la mărire.
 
 Cele trei trepte cu pierderi scriu JPEG baseline (secvențial) 4:2:0, formatul așteptat de televizoare și vizualizatoare mai vechi. Aplică orientarea EXIF, convertesc CMYK în sRGB și rescriu EXIF, profilul ICC, XMP și blocul IPTC (autor, legendă). Alte metadate, inclusiv miniaturile încorporate și comentariile, se pierd. Redimensionarea păstrează proporțiile și nu mărește. Mai multe fotografii sunt procesate simultan.
 
-Măsurat pe două seturi de câte 20 de fotografii exportate (11 și 17 megapixeli): Imperceptibil a economisit 56–61%, Vizual 69–85%, Fișier mic 76–89%. Sunt exemple, nu o promisiune pentru orice fotografie, și nicio treaptă n-a fost verificată pe orice televizor.
+Măsurat pe două seturi de câte 20 de fotografii exportate (11 și 17 megapixeli): Perfect a economisit 56–61%, Echilibrat 69–85%, Bun 76–89%. Sunt exemple, nu o promisiune pentru orice fotografie, și nicio treaptă n-a fost verificată pe orice televizor.
 
 Dacă păstrezi originalele, copiile ocupă spațiu suplimentar. Totalul afișat reprezintă reducerea dimensiunii rezultatelor față de originale, nu spațiul efectiv eliberat pe disc.
 
