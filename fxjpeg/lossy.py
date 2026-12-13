@@ -180,6 +180,17 @@ class MemoryGate:
 
 
 metric_gate = MemoryGate(physical_memory() // 2)
+# Peak memory of one photo in a batch, app and engine together (10-22 bytes per pixel measured).
+PHOTO_BYTES_PER_PIXEL = 20
+photo_gate = MemoryGate(physical_memory() // 2)
+
+
+def photo_cost(path):
+    try:
+        with Image.open(path) as image:  # reads the header only
+            return image.width * image.height * PHOTO_BYTES_PER_PIXEL
+    except Exception:  # an unreadable file fails later, with its own message
+        return 0
 
 
 def guided_search(measure):

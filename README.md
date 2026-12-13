@@ -53,7 +53,7 @@ Measured on two sets of 20 exported photos (11 and 17 megapixels): Perfect saved
 
 If you keep originals, the copies occupy additional space. The total shown represents the reduction of the results compared to the originals, not the actual disk space freed.
 
-Photos replaced during the current session are not compressed a second time; use Undo first to try another level. If something fails, **Help → Open error log** shows a small local file with the details. It is never sent anywhere; it contains file and folder names, so check it before sharing.
+**Replace originals** deletes the originals for good once the batch finishes; if you stop a batch, they stay in `FX JPEG — Originale` and **Undo** brings them back. **Keep originals** never touches them. Photos replaced during the current session are not compressed a second time. If something fails, **Help → Open error log** shows a small local file with the details. It is never sent anywhere; it contains file and folder names, so check it before sharing.
 
 ### Development
 
@@ -150,7 +150,7 @@ Măsurat pe două seturi de câte 20 de fotografii exportate (11 și 17 megapixe
 
 Dacă păstrezi originalele, copiile ocupă spațiu suplimentar. Totalul afișat reprezintă reducerea dimensiunii rezultatelor față de originale, nu spațiul efectiv eliberat pe disc.
 
-Pozele înlocuite în sesiunea curentă nu sunt comprimate a doua oară; folosește întâi „Anulează” ca să încerci altă treaptă. Dacă ceva eșuează, **Ajutor → Deschide jurnalul de erori** arată un mic fișier local cu detaliile. Nu e trimis nicăieri; conține nume de fișiere și foldere, deci verifică-l înainte să-l dai cuiva.
+**Înlocuiește originalele** le șterge definitiv după ce lotul se termină; dacă oprești lotul, ele rămân în `FX JPEG — Originale` și **Anulează** le readuce. **Păstrează originalele** nu le atinge. Pozele înlocuite în sesiunea curentă nu sunt comprimate a doua oară. Dacă ceva eșuează, **Ajutor → Deschide jurnalul de erori** arată un mic fișier local cu detaliile. Nu e trimis nicăieri; conține nume de fișiere și foldere, deci verifică-l înainte să-l dai cuiva.
 
 ### Dezvoltare
 

@@ -290,12 +290,12 @@ STRINGS = {
         'it': 'Copie in «FX JPEG — Ottimizzate», accanto a ogni originale.',
     },
     'dest_replace_note': {
-        'ro': 'Originalele sunt înlocuite după verificare. O copie de siguranță permite anularea ultimului lot.',
-        'en': 'Originals are replaced after verification. A verified backup makes the last batch undoable.',
-        'de': 'Originale werden nach der Prüfung ersetzt. Eine Sicherungskopie erlaubt das Rückgängigmachen.',
-        'fr': 'Les originaux sont remplacés après vérification. Une copie de sécurité permet d’annuler le dernier lot.',
-        'es': 'Los originales se reemplazan tras la verificación. Una copia de seguridad permite deshacer el último lote.',
-        'it': 'Gli originali vengono sostituiti dopo la verifica. Una copia di sicurezza permette di annullare l’ultimo lotto.',
+        'ro': 'Originalele se șterg definitiv la finalul lotului. Dacă oprești lotul, rămân și poți anula.',
+        'en': 'Originals are permanently deleted when the batch finishes. If you stop it, they stay and can be restored.',
+        'de': 'Originale werden nach dem Stapel endgültig gelöscht. Bei Abbruch bleiben sie und lassen sich zurückholen.',
+        'fr': 'Les originaux sont supprimés définitivement à la fin du lot. Si vous l’arrêtez, ils restent récupérables.',
+        'es': 'Los originales se borran definitivamente al terminar el lote. Si lo detienes, se pueden restaurar.',
+        'it': 'Gli originali vengono eliminati definitivamente a fine lotto. Se lo interrompi, si possono ripristinare.',
     },
     'dest_copy_note': {
         'ro': 'Copii în „{name}”. Îl poți schimba alegând din nou opțiunea.',
@@ -568,12 +568,12 @@ STRINGS = {
         'es': '¿Reemplazar los originales?', 'it': 'Sostituire gli originali?',
     },
     'msg_replace_body': {
-        'ro': 'Vor fi procesate {count} fotografii. Originalele vor fi înlocuite cu rezultatele verificate, iar o copie de siguranță a fiecăruia este păstrată în „FX JPEG — Originale”.\n\nAnularea ultimului lot readuce originalele.',
-        'en': '{count} photos will be processed. Each original is replaced by its verified result, and a verified backup is kept in “FX JPEG — Originals”.\n\nUndoing the last batch brings the originals back.',
-        'de': '{count} Fotos werden verarbeitet. Jedes Original wird durch sein geprüftes Ergebnis ersetzt; eine geprüfte Sicherung liegt in „FX JPEG — Originale“.\n\nRückgängig machen stellt die Originale wieder her.',
-        'fr': '{count} photos seront traitées. Chaque original est remplacé par son résultat vérifié, et une copie de sécurité vérifiée est conservée dans « FX JPEG — Originaux ».\n\nAnnuler le dernier lot restaure les originaux.',
-        'es': 'Se procesarán {count} fotos. Cada original se reemplaza por su resultado verificado y se guarda una copia de seguridad verificada en «FX JPEG — Originales».\n\nDeshacer el último lote restaura los originales.',
-        'it': 'Verranno elaborate {count} foto. Ogni originale viene sostituito dal risultato verificato e una copia di sicurezza verificata resta in «FX JPEG — Originali».\n\nAnnullare l’ultimo lotto ripristina gli originali.',
+        'ro': 'Vor fi procesate {count} fotografii. Originalele vor fi înlocuite cu rezultatele verificate și șterse definitiv la finalul lotului. Nu se poate anula.\n\nDacă oprești lotul înainte de final, originalele se păstrează în „FX JPEG — Originale” și le poți readuce din aplicație.',
+        'en': '{count} photos will be processed. Each original is replaced by its verified result and permanently deleted when the batch finishes. This cannot be undone.\n\nIf you stop the batch before the end, the originals stay in “FX JPEG — Originale” and can be restored from the app.',
+        'de': '{count} Fotos werden verarbeitet. Jedes Original wird durch sein geprüftes Ergebnis ersetzt und nach Abschluss des Stapels endgültig gelöscht. Das lässt sich nicht rückgängig machen.\n\nWird der Stapel vorher angehalten, bleiben die Originale in „FX JPEG — Originale“ und lassen sich in der App wiederherstellen.',
+        'fr': '{count} photos seront traitées. Chaque original est remplacé par son résultat vérifié, puis supprimé définitivement à la fin du lot. Cette action est irréversible.\n\nSi vous arrêtez le lot avant la fin, les originaux restent dans « FX JPEG — Originale » et peuvent être restaurés depuis l’application.',
+        'es': 'Se procesarán {count} fotos. Cada original se reemplaza por su resultado verificado y se borra definitivamente al terminar el lote. No se puede deshacer.\n\nSi detienes el lote antes del final, los originales quedan en «FX JPEG — Originale» y se pueden restaurar desde la aplicación.',
+        'it': 'Verranno elaborate {count} foto. Ogni originale viene sostituito dal risultato verificato ed eliminato definitivamente a fine lotto. Non si può annullare.\n\nSe interrompi il lotto prima della fine, gli originali restano in «FX JPEG — Originale» e si possono ripristinare dall’app.',
     },
     'msg_undo_title': {
         'ro': 'Readuci originalele?', 'en': 'Restore the originals?',
@@ -822,32 +822,32 @@ STRINGS = {
                '2. Alege compresia: Lossless, Perfect, Echilibrat sau Bun.\n'
                '3. Spune unde se salvează rezultatele.\n'
                '4. Opțional, redimensionează la o latură maximă.\n'
-               '5. Apasă Optimizează. Poți opri sau anula oricând.'),
+               '5. Apasă Optimizează. Poți opri oricând. „Înlocuiește originalele” le șterge definitiv la finalul lotului.'),
         'en': ('1. Add photos or a whole folder.\n'
                '2. Pick the compression: Lossless, Perfect, Balanced or Good.\n'
                '3. Choose where the results are saved.\n'
                '4. Optionally resize to a maximum edge.\n'
-               '5. Press Optimise. You can stop or undo at any time.'),
+               '5. Press Optimize. You can stop at any time. “Replace originals” deletes them when the batch finishes.'),
         'de': ('1. Fotos oder einen ganzen Ordner hinzufügen.\n'
                '2. Kompression wählen: Lossless, Perfekt, Ausgewogen oder Gut.\n'
                '3. Festlegen, wo die Ergebnisse gespeichert werden.\n'
                '4. Optional auf eine maximale Kantenlänge skalieren.\n'
-               '5. Auf Optimieren drücken. Jederzeit anhalten oder rückgängig machen.'),
+               '5. Auf Optimieren klicken. Abbrechen geht jederzeit. „Originale ersetzen“ löscht sie nach dem Stapel.'),
         'fr': ('1. Ajoutez des photos ou un dossier entier.\n'
                '2. Choisissez la compression : Lossless, Parfait, Équilibré ou Bon.\n'
                '3. Indiquez où enregistrer les résultats.\n'
                '4. Facultatif : redimensionnez à un bord maximal.\n'
-               '5. Lancez Optimiser. Vous pouvez arrêter ou annuler à tout moment.'),
+               '5. Cliquez sur Optimiser. Arrêt possible à tout moment. « Remplacer les originaux » les supprime à la fin.'),
         'es': ('1. Añade fotos o una carpeta completa.\n'
                '2. Elige la compresión: Lossless, Perfecto, Equilibrado o Bueno.\n'
                '3. Indica dónde se guardan los resultados.\n'
                '4. Opcional: redimensiona a un lado máximo.\n'
-               '5. Pulsa Optimizar. Puedes detener o deshacer en cualquier momento.'),
+               '5. Pulsa Optimizar. Puedes detener cuando quieras. «Reemplazar originales» los borra al terminar.'),
         'it': ('1. Aggiungi foto o un’intera cartella.\n'
                '2. Scegli la compressione: Lossless, Perfetto, Bilanciato o Buono.\n'
                '3. Indica dove salvare i risultati.\n'
                '4. Facoltativo: ridimensiona a un lato massimo.\n'
-               '5. Premi Ottimizza. Puoi fermarti o annullare in qualsiasi momento.'),
+               '5. Premi Ottimizza. Puoi interrompere quando vuoi. «Sostituisci gli originali» li elimina alla fine.'),
     },
     'help_version_title': {
         'ro': 'Versiune', 'en': 'Version', 'de': 'Version',

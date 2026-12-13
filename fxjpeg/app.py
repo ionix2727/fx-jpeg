@@ -16,9 +16,10 @@ from PySide6.QtWidgets import (QSlider, QApplication, QDialog, QMainWindow, QWid
     QTableWidgetItem, QHeaderView, QProgressBar, QMenu, QMessageBox, QFrame, QAbstractItemView,
     QSizePolicy)
 from . import APP_NAME, APP_VERSION, COPYRIGHT, RELEASES_URL, REPO
-from . import selftest, updater
+from . import lossy, selftest, updater
 from .engine import (Options, Result, Cancelled, discover, process, lossless_variants, undo_batch, cjpegli_path,
-                     ssimulacra2_path, file_stamp)
+                     ssimulacra2_path, file_stamp,
+                     discard_backups)
 from .i18n import LANGUAGES, language, set_language, t
 from .macapp import blend_titlebar, set_app_name, set_bundle_info, set_dark_appearance
 
@@ -475,8 +476,10 @@ class Worker(QThread):
             if path in self.done:
                 size = path.stat().st_size
                 return Result(path, path, size, size, 'Deja înlocuită')
-            # After a stop, queued photos end here at once: process() checks first.
-            return process(path, self.options, progress=report, cancelled=self.isInterruptionRequested)
+            # Large photos take turns, so a batch fits in memory whatever the core count.
+            with lossy.photo_gate.hold(lossy.photo_cost(path)):
+                # After a stop, queued photos end here at once: process() checks first.
+                return process(path, self.options, progress=report, cancelled=self.isInterruptionRequested)
 
         with ThreadPoolExecutor(worker_count()) as pool:
             jobs = {pool.submit(work, index, path): index for index, path in enumerate(self.files)}
@@ -492,13 +495,16 @@ class Worker(QThread):
 
 
 class SelfCheck(QThread):
-    """The disk image has no installer step, so every launch confirms the package works."""
+    """The disk image has no installer step, so a new version confirms once that its package works."""
     broken = Signal(list)
+    passed = Signal()
 
     def run(self):
         found = selftest.problems()
         if found:
             self.broken.emit(found)
+        else:
+            self.passed.emit()
 
 
 class Scanner(QThread):
@@ -921,6 +927,7 @@ class Window(QMainWindow):
     def __init__(self):
         super().__init__()
         self.files, self.undoable = [], []
+        self.replaced = {}  # path -> stamp of the photos this session already replaced
         # By table row: photos finish in any order.
         self.results, self.fractions = {}, {}
         self.working = {}  # row -> engine label of a photo being processed
@@ -1815,7 +1822,7 @@ class Window(QMainWindow):
         if not ready:
             QMessageBox.warning(self, t('msg_engine_title'), t('msg_engine_body'))
             return
-        done = {r.source for r in self.undoable if r.stamp == file_stamp(r.source)} if options.replace else set()
+        done = {path for path, stamp in self.replaced.items() if stamp == file_stamp(path)} if options.replace else set()
         pending = sum(path not in done for path in self.files)
         if options.replace and pending:
             answer = QMessageBox.question(self, t('msg_replace_title'),
@@ -1912,7 +1919,13 @@ class Window(QMainWindow):
             # Earlier batches stay undoable: their photos were not touched again.
             again = {r.source for r in replaced}
             self.undoable = [r for r in self.undoable if r.source not in again] + replaced
-            self.undo.setVisible(True)
+            self.replaced.update((r.source, r.stamp) for r in replaced)
+        if self.worker and self.worker.options.replace and not stopped:
+            # "Replace originals" means they go; a stopped batch keeps them so it can be undone.
+            finished = [r for r in self.undoable if r.source in self.files]
+            discard_backups(finished)
+            self.undoable = [r for r in self.undoable if r not in finished]
+        self.undo.setVisible(bool(self.undoable))
         if not self.isActiveWindow():
             QApplication.alert(self)  # dock bounce or taskbar flash after a long batch
 
@@ -1926,6 +1939,8 @@ class Window(QMainWindow):
         if answer != QMessageBox.StandardButton.Yes:
             return
         restored, problems = undo_batch(self.undoable)
+        for result in self.undoable:
+            self.replaced.pop(result.source, None)
         for problem in problems:
             log.error('Undo: %s', problem)
         self.undoable = []
@@ -1968,9 +1983,15 @@ class Window(QMainWindow):
         blend_titlebar(self, PALETTE['canvas'])
 
     def check_installation_on_launch(self):
+        if self.settings.value('selfCheck', '') == APP_VERSION:
+            return
         self.self_check = SelfCheck()
         self.self_check.broken.connect(self.installation_broken)
+        self.self_check.passed.connect(self.installation_passed)
         self.self_check.start()
+
+    def installation_passed(self):
+        self.settings.setValue('selfCheck', APP_VERSION)
 
     def installation_broken(self, found):
         log.error('Self-test failed: %s', '; '.join(found))

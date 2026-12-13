@@ -618,3 +618,11 @@ def test_engine_failure_keeps_the_reason(tmp_path, monkeypatch):
     monkeypatch.setattr(engine, '_run_variant', fail)
     result = engine.process(_noise(tmp_path / 'a.jpg'), engine.Options(mode='visual'))
     assert 'Failed to decode input image' in result.error
+
+
+def test_truncated_photo_fails_in_a_lossy_mode_too(tmp_path):
+    from fxjpeg.engine import Options, process
+    source = _noise(tmp_path / 'a.jpg')
+    source.write_bytes(source.read_bytes()[:2000])
+    result = process(source, Options(mode='visual'))
+    assert result.error and result.output is None and not _leftovers(tmp_path)

@@ -14,7 +14,7 @@ from PIL import Image
 from .lossy import TEMP_PREFIX, clean_stale_workdirs, encode_lossy
 
 OUTPUT_FOLDER = 'FX JPEG — Optimizate'
-# Replace mode keeps the original here until the batch is undone or deleted.
+# Replace mode keeps the original here until the batch finishes, or is undone if it was stopped.
 BACKUP_FOLDER = 'FX JPEG — Originale'
 EXTENSIONS = {'.jpg', '.jpeg'}
 log = logging.getLogger('fxjpeg')
@@ -311,6 +311,22 @@ def undo_batch(results):
     return restored, problems
 
 
+def discard_backups(results):
+    """Delete the saved originals of a finished replace batch.
+
+    A photo that changed since it was replaced keeps its original: it can no longer be vouched for.
+    """
+    for result in results:
+        if result.backup and result.stamp == file_stamp(result.source):
+            _discard(result.backup)
+            if result.backup.exists():
+                log.error('%s: the saved original could not be deleted', result.backup)
+            try:
+                result.backup.parent.rmdir()
+            except OSError:  # other originals are still in it
+                pass
+
+
 def process(source, options, progress=None, cancelled=None):
     source = Path(source)
     temp = None
@@ -327,9 +343,12 @@ def process(source, options, progress=None, cancelled=None):
         with Image.open(source) as original:
             if original.format != 'JPEG':
                 raise ValueError('Fișierul nu este un JPEG valid.')
-            original.load()
             original_size = original.size
-            signature = _image_signature(original) if options.mode == 'lossless' else None
+            signature = None
+            # The lossy modes decode in prepare(), which also rejects a broken file.
+            if options.mode == 'lossless':
+                original.load()
+                signature = _image_signature(original)
         fd, name = tempfile.mkstemp(prefix=TEMP_PREFIX, suffix='.jpg', dir=source.parent)
         os.close(fd)
         temp = Path(name)

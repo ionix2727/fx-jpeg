@@ -340,46 +340,6 @@ def test_about_dialog_shows_version_description_and_links():
     window.close()
 
 
-def test_replace_batch_can_be_undone(tmp_path, monkeypatch):
-    import time
-    from PIL import Image, ImageDraw
-    import fxjpeg.app as app_module
-    app = QApplication.instance() or QApplication([])
-
-    class FakeBox:
-        StandardButton = app_module.QMessageBox.StandardButton
-
-        @staticmethod
-        def question(*args, **kwargs):
-            return FakeBox.StandardButton.Yes
-
-    monkeypatch.setattr(app_module, 'QMessageBox', FakeBox)
-    path = tmp_path / 'amintire.jpg'
-    image = Image.new('RGB', (900, 600))
-    draw = ImageDraw.Draw(image)
-    for y in range(600):
-        draw.line([(0, y), (900, y)], fill=(40 + y % 180, 90 + y % 60, 160 - y % 110))
-    image.save(path, quality=97)
-    original = path.read_bytes()
-    window = Window()
-    window.scanned([path])
-    window.destination.setCurrentIndex(1)
-    window.start_processing()
-    deadline = time.monotonic() + 30
-    while window.busy and time.monotonic() < deadline:
-        app.processEvents()
-        time.sleep(.01)
-    assert not window.busy
-    assert window.results and window.results[0].backup, window.results
-    assert not window.undo.isHidden(), 'replace batches must offer undo'
-    assert path.read_bytes() != original
-    window.undo_last_batch()
-    assert path.read_bytes() == original
-    assert window.undo.isHidden()
-    assert '1 originale readuse' in window.status.text()
-    window.close()
-
-
 def test_results_arriving_out_of_order_stay_on_their_rows(tmp_path):
     from fxjpeg.engine import Result
     app = QApplication.instance() or QApplication([])
@@ -806,30 +766,107 @@ def test_one_crashing_photo_does_not_lose_the_other_results(tmp_path, monkeypatc
     assert sorted(got) == [0, 1] and got[0].error and not got[1].error
 
 
-def test_second_start_does_not_recompress_replaced_photos(tmp_path, monkeypatch):
+def _replace_window(tmp_path, monkeypatch, names):
     from PySide6.QtWidgets import QMessageBox
     app = QApplication.instance() or QApplication([])
     monkeypatch.setattr(QMessageBox, 'question', lambda *a, **k: QMessageBox.StandardButton.Yes)
-    first = _noise_photo(tmp_path / 'a.jpg')
-    originals = {first: first.read_bytes()}
+    photos = [_noise_photo(tmp_path / name) for name in names]
     window = Window()
     window.destination.setCurrentIndex(1)
-    window.scanned([first])
+    window.scanned(photos)
+    return app, window, photos
+
+
+def test_finished_replace_batch_deletes_the_originals(tmp_path, monkeypatch):
+    from fxjpeg.engine import BACKUP_FOLDER
+    app, window, [first] = _replace_window(tmp_path, monkeypatch, ['a.jpg'])
+    original = first.read_bytes()
     _run_batch(app, window)
     once = first.read_bytes()
-    assert once != originals[first]
+    assert once != original
+    assert not (tmp_path / BACKUP_FOLDER).exists() and window.undo.isHidden()
 
+    # A second Start must not compress the replaced photo again.
     second = _noise_photo(tmp_path / 'b.jpg')
-    originals[second] = second.read_bytes()
     window.scanned([second])
     _run_batch(app, window)
     assert first.read_bytes() == once
     assert window.table.item(0, 3).text() == 'Deja înlocuită'
-    assert second.read_bytes() != originals[second]
-
-    window.undo_last_batch()  # both batches go back to the true originals
-    assert {path: path.read_bytes() for path in originals} == originals
+    assert not (tmp_path / BACKUP_FOLDER).exists()
     window.close()
+
+
+def test_stopped_replace_batch_keeps_the_originals_until_one_finishes(tmp_path, monkeypatch):
+    import fxjpeg.app as app_module
+    from fxjpeg.engine import BACKUP_FOLDER, Cancelled
+    real = app_module.process
+
+    def stop_at_b(path, options, **kwargs):
+        if path.name == 'b.jpg':
+            raise Cancelled('oprit')
+        return real(path, options, **kwargs)
+
+    app, window, [first, second] = _replace_window(tmp_path, monkeypatch, ['a.jpg', 'b.jpg'])
+    original = first.read_bytes()
+    monkeypatch.setattr(app_module, 'process', stop_at_b)
+    _run_batch(app, window)
+    assert (tmp_path / BACKUP_FOLDER / 'a.jpg').read_bytes() == original
+    assert not window.undo.isHidden()
+
+    window.undo_last_batch()
+    assert first.read_bytes() == original and window.undo.isHidden()
+
+    _run_batch(app, window)  # stopped again, then run to the end
+    monkeypatch.setattr(app_module, 'process', real)
+    _run_batch(app, window)
+    assert not (tmp_path / BACKUP_FOLDER).exists() and window.undo.isHidden()
+    window.close()
+
+
+def test_a_batch_never_holds_more_photos_than_memory_allows(tmp_path, monkeypatch):
+    import threading
+    import time
+    import fxjpeg.app as app_module
+    from fxjpeg import lossy
+    from fxjpeg.engine import Options, Result
+    QApplication.instance() or QApplication([])
+    photos = [_noise_photo(tmp_path / f'{n}.jpg') for n in range(4)]
+    assert lossy.photo_cost(photos[0]) == 600 * 400 * lossy.PHOTO_BYTES_PER_PIXEL
+    lock, running, peak = threading.Lock(), [0], [0]
+    together = threading.Barrier(2, timeout=10)  # two really must run at once
+
+    def process(path, options, **kwargs):
+        with lock:
+            running[0] += 1
+            peak[0] = max(peak[0], running[0])
+        together.wait()
+        time.sleep(.05)
+        with lock:
+            running[0] -= 1
+        return Result(path, path, 1, 1, 'Optimizat')
+
+    monkeypatch.setattr(app_module, 'process', process)
+    monkeypatch.setattr(app_module, 'worker_count', lambda: 4)
+    monkeypatch.setattr(lossy, 'photo_gate', lossy.MemoryGate(lossy.photo_cost(photos[0]) * 2))
+    app_module.Worker(photos, Options(mode='visual')).run()
+    assert peak[0] == 2
+
+
+def test_installation_is_checked_once_per_version(monkeypatch):
+    import time
+    import fxjpeg.app as app_module
+    app = QApplication.instance() or QApplication([])
+    runs = []
+    monkeypatch.setattr(app_module.selftest, 'problems', lambda: runs.append(1) or [])
+    for _ in range(2):
+        window = Window()
+        window.check_installation_on_launch()
+        deadline = time.monotonic() + 10
+        while window.self_check and window.self_check.isRunning() and time.monotonic() < deadline:
+            time.sleep(.01)
+        app.processEvents()
+        window.close()
+    assert runs == [1]
 
 
 def test_errors_are_written_to_a_local_log(tmp_path, monkeypatch):

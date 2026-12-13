@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from fxjpeg import APP_NAME, APP_VERSION, COPYRIGHT
 from fxjpeg.engine import cjpegli_path, mozjpeg_path, ssimulacra2_path
+from prune import prune
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--mozjpeg', default=mozjpeg_path())
@@ -57,6 +58,8 @@ command = [sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean', '--win
            '--collect-data', 'certifi',
            '--exclude-module', 'PySide6.QtWebEngineCore', '--exclude-module', 'PySide6.QtQml',
            '--exclude-module', 'PySide6.QtQuick', '--exclude-module', 'PySide6.QtOpenGL',
+           # Only JPEG goes in and out.
+           '--exclude-module', 'PIL._avif', '--exclude-module', 'PIL._webp',
            '--icon', 'assets/icon.icns' if sys.platform == 'darwin' else 'assets/icon.ico', 'main.py']
 if sys.platform == 'darwin':
     command[3:3] = ['--osx-bundle-identifier', 'ro.fxstudio.fxjpeg']
@@ -66,6 +69,7 @@ if sys.platform == 'darwin':
     # AppleDouble files left by the exFAT volume make codesign treat them as
     # nested components, so the bundle ships with a broken seal. Strip first.
     strip_appledouble(dist)
+    print('Removed unused Qt libraries:', prune(dist / f'{APP_NAME}.app'))
     # PyInstaller leaves the version at 0.0.0; Finder and the About panel read these keys.
     info_path = dist / f'{APP_NAME}.app' / 'Contents' / 'Info.plist'
     info = plistlib.loads(info_path.read_bytes())
@@ -84,6 +88,8 @@ if sys.platform == 'darwin':
                    check=True)
     subprocess.run(['codesign', '--verify', '--deep', '--strict',
                     str(dist / f'{APP_NAME}.app')], check=True)
+if sys.platform != 'darwin':  # macOS was pruned above, before its signature
+    print('Removed unused Qt libraries:', prune(dist / APP_NAME))
 removed = strip_appledouble(dist)
 print(f'Built for {sys.platform}/{platform.machine()} in {dist}')
 if removed:
